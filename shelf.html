@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#e7d3bc">
+  <meta name="description" content="Day by Slice 蛋糕陈列场景：手工瓷砖、灰绿水泥地与木托盘金属架。">
+  <title>Day by Slice · 蛋糕陈列室</title>
+  <link rel="stylesheet" href="./shelf-style.css?v=shelf-header-2">
+</head>
+<body>
+  <main id="scene" tabindex="0" aria-label="蛋糕陈列室。两个蛋糕位于第一组架子的顶层，可拖动到任意空托盘；点击纸条编辑日期或感受，滚轮或拖动空白处浏览架子。"></main>
+  <output id="scene-status" class="sr-only" role="status" aria-live="polite"></output>
+  <header class="interface">
+    <div class="brand" lang="en">Day by Slice</div>
+    <div class="location shelf-step"><i>04</i> 蛋糕陈列室</div>
+  </header>
+  <div id="loading" role="status"><span class="loading-mark">DAY BY SLICE</span><span>正在布置陈列室…</span></div>
+  <div id="error" role="alert" hidden><p>场景暂时未能加载。</p><span id="error-detail"></span><button id="retry">重新加载</button></div>
+  <script type="module" src="./shelf-app.js?v=shelf-arrival-1"></script>
+</body>
+</html>

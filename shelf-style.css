@@ -1,0 +1,56 @@
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden}body{background:#e7d3bc;color:#525650;font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif}#scene{position:fixed;inset:0;touch-action:none}canvas{display:block;width:100%;height:100%}header,footer{position:fixed;left:32px;right:32px;display:flex;align-items:center;justify-content:space-between;gap:20px;z-index:2;pointer-events:none}header{top:27px}.brand{font-size:11px;font-weight:600;letter-spacing:3px}.location{font-size:11px;letter-spacing:2px}.location span{margin:0 15px;opacity:.4}footer{bottom:24px;font-size:11px}.note{letter-spacing:1px;white-space:nowrap;background:#f5f0e6b8;padding:12px 15px;border-radius:3px;backdrop-filter:blur(10px)}.note i{display:inline-block;width:5px;height:5px;margin-right:9px;border-radius:50%;background:#7c8d82}nav{display:flex;align-items:center;gap:5px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}button,.range-label{border:1px solid #fff8;border-radius:3px;background:#f7f3eac9;color:#555b53;font:11px Arial,"PingFang SC",sans-serif;backdrop-filter:blur(12px);min-height:38px}button{padding:10px 13px;cursor:pointer;transition:background .2s}button:hover{background:#fffcf3}button:focus-visible,input:focus-visible{outline:2px solid #678d91;outline-offset:3px}.range-label{display:flex;align-items:center;gap:7px;padding:8px 10px;white-space:nowrap}.range-label input{width:68px;accent-color:#859a91;cursor:pointer}.range-label span{font-size:10px;min-width:21px}#show{position:fixed;right:24px;bottom:24px;z-index:3}#loading{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:20px;background:#e9e5d9;transition:opacity .4s;font-size:11px;letter-spacing:2px}.loading-mark{font-size:13px;letter-spacing:4px}#error{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;background:#f8f3e9;padding:28px;width:min(400px,88vw);line-height:1.7;font-size:13px}#error-detail{display:block;word-break:break-word;margin-bottom:20px;font-size:11px}body.hide-ui .interface{display:none}[hidden]{display:none!important}@media(max-width:900px){header,footer{left:20px;right:20px}footer{align-items:flex-start;flex-direction:column;gap:8px}.note{padding:9px 12px}nav{justify-content:flex-start}.range-label input{width:56px}}@media(max-width:540px){header{top:20px}.location{font-size:10px;letter-spacing:1px}.location span{margin:0 7px}.brand{font-size:10px;letter-spacing:2px}footer{bottom:16px;left:14px;right:14px}.note{font-size:10px}button{padding:9px 10px;min-height:35px}.range-label{min-height:35px}.range-label input{width:48px}#elevation-value{display:none}#show{bottom:16px;right:16px}}
+#scene{cursor:grab;user-select:none}#scene.dragging{cursor:grabbing}.gallery-control{display:flex;align-items:center;gap:12px;pointer-events:auto}.gallery-control input{width:94px;accent-color:#859a91;cursor:pointer}.gallery-control output{font-size:10px;letter-spacing:1px;min-width:46px}@media(max-width:540px){.gallery-control{gap:9px}.gallery-control input{width:100px}}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}#scene.over-cake{cursor:grab}#scene.carrying{cursor:grabbing}#scene:focus{outline:none}
+@font-face{font-family:"Shelf Script";src:url("./shelf-assets-DancingScript.ttf") format("truetype");font-style:normal;font-weight:400 700;font-display:swap;unicode-range:U+0000-024F,U+2000-206F}
+#label-targets{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+.label-target{position:absolute;transform:translate(-50%,-50%);min-height:0;min-width:0;padding:0;border:1px solid transparent;border-radius:2px;background:transparent;backdrop-filter:none;pointer-events:auto;cursor:text;transition:border-color .18s,background .18s}
+.label-target:hover{border-color:#8a846e88;background:#fff7df18}
+.label-target:focus-visible{outline:2px solid #6b8175;outline-offset:2px;background:#fff7df20}
+.cake-dragging .label-target{pointer-events:none}
+#label-editor{width:min(760px,90vw);max-width:none;max-height:85dvh;margin:auto;padding:0;border:0;overflow:visible;background:transparent;color:#4e5147;box-shadow:none}
+#label-editor::backdrop{background:#343e384d;backdrop-filter:blur(4px)}
+#label-editor[open]{animation:unfold-note .38s cubic-bezier(.2,.75,.25,1) both}
+.note-sheet{position:relative;min-height:300px;padding:40px 54px 66px;border-radius:2px 5px 3px 4px;background-color:#f5ecd5;background-image:radial-gradient(ellipse at 15% 20%,#fff9e380,transparent 60%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23766d4a' opacity='.09' filter='url(%23n)' d='M0 0h200v200H0z'/%3E%3C/svg%3E");box-shadow:0 25px 75px #25332b3d,inset 0 0 24px #cbb78424}
+.note-sheet::before,.note-sheet::after{content:"";position:absolute;left:0;right:0;height:3px;background:inherit;clip-path:polygon(0 20%,3% 50%,6% 5%,10% 40%,14% 12%,20% 55%,28% 10%,35% 40%,45% 5%,55% 55%,65% 12%,75% 35%,83% 10%,90% 40%,96% 5%,100% 30%,100% 100%,0 100%);pointer-events:none}
+.note-sheet::before{top:-2px}.note-sheet::after{bottom:-2px;transform:rotate(180deg)}
+.note-location{margin:0 0 23px;font:300 13px/1.4 "PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:2px;color:#8e8c76}
+#label-text{display:block;width:100%;height:180px;min-height:100px;max-height:48dvh;resize:none;padding:0;border:0;outline:none;background:transparent;color:#4c4e43;caret-color:#79684e;font:300 clamp(27px,4vw,40px)/1.65 "Shelf Script","PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:.015em;overflow:auto;user-select:text;white-space:pre-wrap}
+#label-text::placeholder{font:300 22px/2 "PingFang SC","Microsoft YaHei",sans-serif;color:#a5a18b;letter-spacing:2px}
+.note-save-state{position:absolute;left:54px;bottom:27px;font:300 12px/1.5 "PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:1px;color:#9a9780}
+.note-close{position:absolute;right:22px;bottom:18px;display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:10px;border:0;border-radius:50%;background:transparent;backdrop-filter:none;color:#767965}
+.note-close:hover{background:#d9cbaa4a}.note-close svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.25;stroke-linecap:round}
+@keyframes unfold-note{from{opacity:0;transform:translateY(24px) scale(.88) rotate(-1deg)}to{opacity:1;transform:translateY(0) scale(1) rotate(0)}}
+@media(max-width:540px){#label-editor{width:91vw}.note-sheet{padding:28px 26px 67px;min-height:285px}.note-location{font-size:12px;letter-spacing:1px;margin-bottom:24px}#label-text{font-size:28px;height:180px}#label-text::placeholder{font-size:17px;letter-spacing:1px}.note-save-state{left:26px;font-size:11px;bottom:29px}.note-close{right:12px;bottom:17px}}
+@media(prefers-reduced-motion:reduce){#label-editor[open]{animation:none}}
+
+.cake-arrival #loading { pointer-events: none; transition-duration: .18s; }
+.cake-arrival #loading span { opacity: 0; animation: delayed-arrival-message .25s .55s forwards; }
+@keyframes delayed-arrival-message { to { opacity: 1; } }
+
+@font-face {
+  font-family: "Nudles";
+  src: url("./shelf-assets-Nudles-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+.interface :is(.brand, .shelf-step) {
+  color: #6b7567;
+}
+.interface .brand {
+  font: 400 clamp(21px, 2.4vw, 29px)/1.15 "Nudles", cursive;
+  letter-spacing: .01em;
+}
+.interface .shelf-step {
+  font-size: 10px;
+  letter-spacing: 2px;
+  white-space: nowrap;
+}
+.shelf-step i {
+  margin-right: 12px;
+  font: italic 12px Georgia, serif;
+}
+@media (max-width: 760px) {
+  .interface .shelf-step { font-size: 9px; letter-spacing: 1px; }
+  .shelf-step i { margin-right: 7px; }
+}
