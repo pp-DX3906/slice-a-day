@@ -1438,10 +1438,10 @@ window.addEventListener('message', async event => {
     archiveCompletedSlices(request.presentedIds);
     history.replaceState({ ...history.state, assembledSliceIds: [...request.presentedIds] }, '', location.href);
   } else if (event.data.type === 'cake-assembly:again') {
-    location.assign(new URL('./index.html#flavor-step', location.href));
+    location.assign(new URL('./index.html#angle-step', location.href));
   } else if (event.data.type === 'cake-assembly:shelf' && request.presentation) {
     const rotation = Number.isFinite(event.data.rotation) ? event.data.rotation : 0;
-    const destination = new URL('https://day-by-slice-cake-shelf.cjingyi477.chatgpt.site/');
+    const destination = new URL('./shelf.html', location.href);
     destination.hash = 'cake-v1=' + rotation.toFixed(6) + '.' + await request.presentation;
     if (assemblyRequest === request) location.assign(destination.href);
   } else if (event.data.type === 'cake-assembly:error') {

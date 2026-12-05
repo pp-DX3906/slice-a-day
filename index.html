@@ -1019,6 +1019,7 @@ const view={width:innerWidth,height:innerHeight,mobile:innerWidth<761,frameHeigh
 let dialCenter={x:0,y:0},dialRadius=0,lastDialLayout='',readoutRadius=0,dialMarker=null,readoutBounds=null;
 const ANGLE_MIN=minSliceAngle,ANGLE_MAX=maxSliceAngle,ANGLE_STEP=minSliceAngle,MINUTES_PER_DEGREE=minutesPerDegree;
 const openingFlavorStage=location.hash==='#flavor-step';
+const openingAngleStage=location.hash==='#angle-step';
 const returnAngle=Number(new URLSearchParams(location.search).get('minutes'))/MINUTES_PER_DEGREE;
 let angle=openingFlavorStage&&returnAngle>=ANGLE_MIN&&returnAngle<=ANGLE_MAX&&returnAngle%ANGLE_STEP===0?returnAngle:45;
 const MIDDLE_DWELL_PAGES=1.2,MIDDLE_HOLD_MS=1300,GESTURE_BREAK_MS=200;
@@ -1281,7 +1282,7 @@ function resize(){const oldHeight=view.height,fraction=clamp(scrollY/oldHeight,0
 function initializeView(){
  scene.add(cutServer);
  resize();
- if(openingFlavorStage)window.scrollTo({top:stepScrollPage(2)*view.height,behavior:'instant'});
+ if(openingFlavorStage||openingAngleStage)window.scrollTo({top:stepScrollPage(openingAngleStage?1:2)*view.height,behavior:'instant'});
  previousScrollPage=scrollY/view.height;
  requested=progress=scrollPageToProgress(previousScrollPage);
  ready=true;
