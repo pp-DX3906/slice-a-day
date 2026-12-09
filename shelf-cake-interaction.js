@@ -1,12 +1,15 @@
 import * as T from './shelf-assets-three.module.js';
 
-export function createCakeInteraction({host,scene,camera,cakes,slots,workbench,render,panBy,panTo,getPan,getViewWidth,ensureAnimation,isReady}){
+export function createCakeInteraction({
+  host,scene,camera,cakes,slots,workbench,render,panTo,getPan,getViewWidth,ensureAnimation,isReady,
+  setTablePosition,saveShelfPlacement,
+}){
   const raycaster=new T.Raycaster(),pointer=new T.Vector2();
   const trayPlane=new T.Plane(new T.Vector3(0,0,1),0);
   const dragPlane=new T.Plane(new T.Vector3(0,0,1),-1.99);
   const intersection=new T.Vector3(),occupants=new Map();
   const status=document.querySelector('#scene-status');
-  let action=null,hoveredSlot=null;
+  let action=null,hoveredSlot=null,pendingCake=null;
   const highlight=new T.Group();highlight.name='Available tray drop indicator';highlight.visible=false;
   const fillMaterial=new T.MeshBasicMaterial({color:0x91b4a0,transparent:true,opacity:.20,depthWrite:false});
   const fill=new T.Mesh(new T.PlaneGeometry(.522,.433),fillMaterial);fill.rotation.x=-Math.PI/2;highlight.add(fill);
@@ -26,12 +29,11 @@ export function createCakeInteraction({host,scene,camera,cakes,slots,workbench,r
     cake.slot=slot;
     if(cake.rackScale)cake.group.scale.setScalar(slot ? cake.rackScale : 1);
     if(slot){cake.group.position.set(slot.x,slot.y+.0007,0);occupants.set(slot.id,cake.id);}
-    else cake.group.position.copy(cake.home ? cake.home() : workbench.homePosition(cake.id));
+    else cake.group.position.copy(workbench.homePosition(cake.homeIndex));
     cake.group.updateMatrixWorld(true);
   }
-  function resetToDefaultSlots(){
-    occupants.clear();
-    for(const cake of cakes)place(cake,slots.find(slot=>slot.id===`0-4-${cake.id}`)||null);
+  function restoreSlots(){
+    for(const cake of cakes)place(cake,slots.find(slot=>slot.id===cake.initialSlotId)??null);
     publishState();
   }
   function pickCake(event){
@@ -61,7 +63,9 @@ export function createCakeInteraction({host,scene,camera,cakes,slots,workbench,r
     }
   }
   function sync(){
-    for(const cake of cakes)if(!cake.slot&&action?.cake!==cake)cake.group.position.copy(cake.home ? cake.home() : workbench.homePosition(cake.id));
+    for(const cake of cakes)if(!cake.slot&&action?.cake!==cake&&pendingCake!==cake){
+      cake.group.position.copy(workbench.homePosition(cake.homeIndex));
+    }
     updateCakeDrag();
   }
   function edgeVelocity(){
@@ -71,38 +75,46 @@ export function createCakeInteraction({host,scene,camera,cakes,slots,workbench,r
     if(x>bounds.width-margin)return 1.7*(1-Math.max(0,bounds.width-x)/margin);
     return 0;
   }
-  function finish(accept=true){
+  async function finish(accept=true){
     if(!action)return;
     const previous=action;action=null;host.classList.remove('dragging','carrying');
+    hoveredSlot=null;highlight.visible=false;
+    try{if(host.hasPointerCapture(previous.id))host.releasePointerCapture(previous.id);}catch{}
     if(previous.kind==='cake'){
       const cake=previous.cake,slot=accept?targetAt(previous.lastEvent):null;
       const canDrop=slot&&(!occupants.has(slot.id)||occupants.get(slot.id)===cake.id);
       const pointOnTable=new T.Vector3();raycaster.setFromCamera(coordinates(previous.lastEvent),camera);
       const tablePlane=new T.Plane(new T.Vector3(0,1,0),-.704);
       const onTable=accept&&raycaster.ray.intersectPlane(tablePlane,pointOnTable)&&workbench.group.worldToLocal(pointOnTable.clone()).x<0&&workbench.group.worldToLocal(pointOnTable.clone()).x>-2.7&&Math.abs(workbench.group.worldToLocal(pointOnTable.clone()).z)<.46;
-      if(canDrop){
+      if(canDrop||(onTable&&cake.slot&&setTablePosition(cake))){
+        const destination=canDrop?slot:null;
+        pendingCake=cake;
+        const saved=await saveShelfPlacement(cake,destination);
+        pendingCake=null;
+        if(saved==='occupied'){
+          place(cake,cake.slot);status.textContent='这个托盘已经存有蛋糕，已返回原位。';render();return;
+        }
         if(cake.slot)occupants.delete(cake.slot.id);
-        place(cake,slot);publishState();
-        status.textContent=`款式${cake.id+1}已放入第${slot.rack+1}个架子、从上往下第${5-slot.level}层的${slot.side===0?'左':'右'}侧托盘。`;
-      }else if(onTable){
-        if(cake.slot)occupants.delete(cake.slot.id);
-        place(cake,null);publishState();status.textContent=`款式${cake.id+1}已放回桌面。`;
+        place(cake,destination);publishState();
+        status.textContent=destination
+          ? `${cake.label}已${saved==='saved'?'保存':'放入'}第${slot.rack+1}个架子、从上往下第${5-slot.level}层的${slot.side===0?'左':'右'}侧托盘。`
+          : `${cake.label}已放回桌面。`;
       }else{
-        place(cake,cake.slot);status.textContent=slot?'这个托盘已有蛋糕，已返回原位。':'已返回原位，请放到一个空托盘中。';
+        place(cake,cake.slot);
+        status.textContent=slot?'这个托盘已有蛋糕，已返回原位。':
+          onTable&&cake.slot?'桌面已满，蛋糕已返回原位。':'已返回原位，请放到一个空托盘中。';
       }
     }
-    hoveredSlot=null;highlight.visible=false;
-    try{if(host.hasPointerCapture(previous.id))host.releasePointerCapture(previous.id);}catch{}
     render();
   }
   host.addEventListener('pointerdown',event=>{
-    if(event.button!==0||!isReady()||action)return;
+    if(event.button!==0||!isReady()||action||pendingCake)return;
     const cake=pickCake(event);
     if(cake){
       const projected=cake.group.position.clone().project(camera);
       const offset=new T.Vector2(projected.x,projected.y).sub(coordinates(event));
       action={kind:'cake',id:event.pointerId,cake,offset,lastEvent:{clientX:event.clientX,clientY:event.clientY}};
-      host.classList.add('carrying');status.textContent=`正在拖动款式${cake.id+1}，松手放入空托盘。`;
+      host.classList.add('carrying');status.textContent=`正在拖动${cake.label}，松手放入空托盘。`;
       updateCakeDrag();render();
     }else{
       action={kind:'pan',id:event.pointerId,x:event.clientX,pan:getPan()};host.classList.add('dragging');
@@ -124,6 +136,6 @@ export function createCakeInteraction({host,scene,camera,cakes,slots,workbench,r
   host.addEventListener('lostpointercapture',event=>{if(action?.id===event.pointerId)finish(false);});
   host.addEventListener('pointerleave',()=>{if(!action)host.classList.remove('over-cake');});
   window.addEventListener('keydown',event=>{if(event.key==='Escape'&&action){event.preventDefault();finish(false);}});
-  resetToDefaultSlots();
-  return {sync,edgeVelocity,draggingCake:()=>action?.kind==='cake'};
+  restoreSlots();
+  return {sync,edgeVelocity,publishState,draggingCake:()=>action?.kind==='cake'||!!pendingCake};
 }

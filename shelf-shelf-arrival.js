@@ -6,7 +6,8 @@ import { arrivalAssets } from './shelf-arrival-arrival-assets.js';
 export async function receiveCakePresentation() {
   try {
     const match = /^#cake-v1=(-?[\d.]+)\.([uz])([a-zA-Z0-9_-]+)$/.exec(location.hash);
-    let presentation = history.state?.cakePresentation;
+    const stored = history.state?.cakePresentation;
+    let presentation = stored;
     if (match) {
       const [, angle, format, encoded] = match;
       const binary = atob(encoded.replaceAll('-', '+').replaceAll('_', '/'));
@@ -18,8 +19,11 @@ export async function receiveCakePresentation() {
     }
     if (!presentation) return null;
     validatePresentation(presentation);
-    if (match) {
-      // Keep Back and Reload working while removing the model data from the address bar.
+    if (!presentation.id) {
+      presentation = { ...presentation, id: 'arrival:' + crypto.randomUUID() };
+    }
+    if (match || stored !== presentation) {
+      // Keep the same cake identity on reload and remove the model data from the address bar.
       const url = new URL(location.href);
       url.hash = '';
       history.replaceState({ ...history.state, cakePresentation: presentation }, '', url);
@@ -31,9 +35,10 @@ export async function receiveCakePresentation() {
   }
 }
 
-function validatePresentation({ angle, sectors, details }) {
+function validatePresentation({ id, angle, sectors, details }) {
   const turn = Math.PI * 2;
-  if (!Number.isFinite(angle) || Math.abs(angle) > turn + 1 || !Array.isArray(sectors)
+  if ((id !== undefined && (typeof id !== 'string' || !/^(assembly:|arrival:)/.test(id) || id.length > 512))
+      || !Number.isFinite(angle) || Math.abs(angle) > turn + 1 || !Array.isArray(sectors)
       || !sectors.length || !Array.isArray(details)) throw new Error('Invalid cake presentation');
   let previous = 0;
   for (const [flavor, start, end] of sectors) {
@@ -50,26 +55,44 @@ function validatePresentation({ angle, sectors, details }) {
   }
 }
 
-export async function loadArrivingCake(T, loader, presentation) {
+export function createShelfCakeLoader(T, loader) {
   const load = (directory, name) => loader.loadAsync('./shelf-arrival-' + directory + '-' + encodeURIComponent(name) + '.glb')
     .then(gltf => {
       applyHomeStyle(gltf.scene);
       return gltf.scene;
     });
+  const cakeModels = new Map(), decorationMeshes = new Map();
+  let plateModel;
+  function cached(cache, name, build) {
+    if (!cache.has(name)) cache.set(name, build(name));
+    return cache.get(name);
+  }
+  const loadCake = flavor => cached(cakeModels, flavor, async name => {
+    const model = await load('cakes', name);
+    return { model, shape: createCakeSliceShape(T, model) };
+  });
+  const loadDecoration = asset => cached(decorationMeshes, asset, async name => {
+    const root = await load('toppings', name);
+    const meshes = [];
+    root.traverse(object => { if (object.isMesh) meshes.push(object); });
+    return meshes;
+  });
+  const loadPlate = () => plateModel ??= loader.loadAsync('./shelf-arrival-ivory-scalloped-plate.glb')
+    .then(gltf => gltf.scene);
+  return presentation => buildShelfCake(T, presentation, { loadPlate, loadCake, loadDecoration });
+}
+
+async function buildShelfCake(T, presentation, { loadPlate, loadCake, loadDecoration }) {
+  validatePresentation(presentation);
   const unique = values => [...new Set(values)];
-  const [plate, models, toppings] = await Promise.all([
-    loader.loadAsync('./shelf-arrival-ivory-scalloped-plate.glb').then(gltf => gltf.scene),
-    Promise.all(unique(presentation.sectors.map(([flavor]) => flavor)).map(async flavor => {
-      const model = await load('cakes', flavor);
-      return [flavor, { model, shape: createCakeSliceShape(T, model) }];
-    })).then(entries => new Map(entries)),
-    Promise.all(unique(presentation.details.map(([asset]) => asset)).map(async asset => {
-      const root = await load('toppings', asset);
-      const meshes = [];
-      root.traverse(object => { if (object.isMesh) meshes.push(object); });
-      return [asset, meshes];
-    })).then(entries => new Map(entries)),
+  const [plateModel, models, toppings] = await Promise.all([
+    loadPlate(),
+    Promise.all(unique(presentation.sectors.map(([flavor]) => flavor))
+      .map(async flavor => [flavor, await loadCake(flavor)])).then(entries => new Map(entries)),
+    Promise.all(unique(presentation.details.map(([asset]) => asset))
+      .map(async asset => [asset, await loadDecoration(asset)])).then(entries => new Map(entries)),
   ]);
+  const plate = plateModel.clone(true);
 
   const cake = new T.Group();
   cake.name = 'Transferred cake';

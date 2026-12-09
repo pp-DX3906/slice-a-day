@@ -1,7 +1,7 @@
 import * as T from './shelf-assets-three.module.js';
 
 export const WORKTOP_Y=.704;
-export const CAKE_HOME_X=[-1.09,-.55];
+export const CAKE_HOME_X=[-1.09,-.55,-1.75];
 
 export function createWorkbench(paintedMaterial){
   const group=new T.Group();group.name='Foreground oak counter and wrapping paper';

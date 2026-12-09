@@ -1,18 +1,20 @@
 import * as T from './shelf-assets-three.module.js';
 import { GLTFLoader } from './shelf-assets-GLTFLoader.js';
-import { createWorkbench } from './shelf-workbench.js';
-import { createCakeInteraction } from './shelf-cake-interaction.js?v=shelf-arrival-1';
+import { CAKE_HOME_X, createWorkbench } from './shelf-workbench.js?v=shelf-storage-1';
+import { createCakeInteraction } from './shelf-cake-interaction.js?v=shelf-storage-1';
 import { createLabelEditor } from './shelf-label-editor.js?v=1.6.1';
 
-import { receiveCakePresentation, loadArrivingCake, slideCakeOntoCounter } from './shelf-shelf-arrival.js';
+import { receiveCakePresentation, createShelfCakeLoader, slideCakeOntoCounter } from './shelf-shelf-arrival.js?v=shelf-storage-1';
+import { openShelfStorage } from './shelf-shelf-storage.js';
 
 if (location.hash.startsWith('#cake-v1=')) document.documentElement.classList.add('cake-arrival');
-const arrivalTask = receiveCakePresentation().then(presentation =>
-  presentation ? loadArrivingCake(T, new GLTFLoader(), presentation) : null
-).catch(error => {
-  console.warn('The cake display could not load the transferred model.', error);
-  return null;
-});
+const incomingPresentation = receiveCakePresentation();
+const loadShelfCake = createShelfCakeLoader(T, new GLTFLoader());
+const storedShelf = openShelfStorage().then(async storage => ({ storage, entries: await storage.read() }))
+  .catch(error => {
+    console.warn('The cake shelf could not read local storage.', error);
+    return { storage: null, entries: [] };
+  });
 
 const host=document.querySelector('#scene');
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
@@ -29,6 +31,78 @@ let ready=false;
 const cakes=[];
 let placementInteraction=null,labelEditor=null;
 const paperLabels=[];
+let shelfStorage, pendingPlacement, noticeTimer;
+const storageNotice = document.querySelector('#shelf-storage-notice');
+
+function showShelfNotice(message) {
+  clearTimeout(noticeTimer);
+  storageNotice.textContent = message;
+  storageNotice.hidden = false;
+  noticeTimer = setTimeout(() => { storageNotice.hidden = true; }, 4500);
+}
+
+async function restoreShelfModel(presentation) {
+  try {
+    return await loadShelfCake(presentation);
+  } catch (error) {
+    console.warn('The cake display could not load a cake model.', error);
+    return null;
+  }
+}
+
+function setTablePosition(cake) {
+  const occupied = new Set(cakes.filter(item => item !== cake && !item.slot).map(item => item.homeIndex));
+  const index = CAKE_HOME_X.findIndex((_, position) => !occupied.has(position));
+  if (index < 0) return false;
+  cake.homeIndex = index;
+  return true;
+}
+
+function createCustomCake(presentation, model, slotId) {
+  const group = new T.Group();
+  group.name = 'Cake from the assembly worktop';
+  group.userData.cakeId = presentation.id;
+  group.add(model);
+  scene.add(group);
+  const cake = {
+    id: presentation.id, storageId: presentation.id, label: '蛋糕', presentation,
+    group, slot: null, initialSlotId: slotId, rackScale: .70, homeIndex: 0,
+  };
+  cake.home = () => workbench.homePosition(cake.homeIndex);
+  return cake;
+}
+
+function saveShelfPlacement(cake, slot) {
+  const store = async () => {
+    try {
+      if (!shelfStorage) throw new Error('Local shelf storage is unavailable');
+      if (cake.presentation && !slot) {
+        await shelfStorage.remove(cake.storageId);
+      } else {
+        await shelfStorage.save({
+          id: cake.storageId, slotId: slot?.id ?? null, presentation: cake.presentation,
+        });
+      }
+      return 'saved';
+    } catch (error) {
+      if (error?.name === 'ConstraintError') {
+        showShelfNotice('这个托盘已经存有蛋糕，请刷新后查看。');
+        return 'occupied';
+      }
+      showShelfNotice('浏览器暂时无法保存，移动只会保留在当前页面。');
+      return 'temporary';
+    }
+  };
+  const write = pendingPlacement = store();
+  return write.finally(() => { if (pendingPlacement === write) pendingPlacement = null; });
+}
+
+document.querySelector('.shelf-home').addEventListener('click', event => {
+  if (!pendingPlacement || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  const destination = event.currentTarget.href;
+  pendingPlacement.then(() => location.assign(destination));
+});
 
 // A small, deterministic pigment function shared by the clay and glaze materials.
 const noiseGLSL=`
@@ -179,7 +253,10 @@ async function placeFinishedCakes(){
     const slot=traySlots.find(s=>s.id===`0-4-${index}`);
     placement.position.set(slot.x,slot.y+.0007,0);
     placement.add(model);scene.add(placement);
-    cakes.push({id:index,group:placement,slot:null});
+    cakes.push({
+      id:index,storageId:`example:${index}`,label:`款式${index+1}`,group:placement,
+      slot:null,homeIndex:index,
+    });
   });
 }
 
@@ -261,27 +338,44 @@ window.addEventListener('keydown',e=>{
 });
 try{
   await readRack();repeatRacks();
-  const [arrivingCake] = await Promise.all([arrivalTask, placeFinishedCakes()]);
+  const [saved, presentation] = await Promise.all([storedShelf, incomingPresentation, placeFinishedCakes()]);
+  shelfStorage = saved.storage;
+  const entries = new Map(saved.entries.map(entry => [entry.id, entry]));
+  const slotsById = new Map(traySlots.map(slot => [slot.id, slot]));
+  const restored = await Promise.all(saved.entries.filter(entry => entry.presentation?.id === entry.id
+    && slotsById.has(entry.slotId)).map(async entry => {
+    const model = await restoreShelfModel(entry.presentation);
+    return model ? createCustomCake(entry.presentation, model, entry.slotId) : null;
+  }));
+  const collected = restored.filter(Boolean);
+  const occupied = new Set(collected.map(cake => cake.initialSlotId));
+  for (const cake of cakes) {
+    const slotId = entries.has(cake.storageId) ? entries.get(cake.storageId).slotId : `0-4-${cake.id}`;
+    cake.initialSlotId = slotsById.has(slotId) && !occupied.has(slotId) ? slotId : null;
+    if (cake.initialSlotId) occupied.add(cake.initialSlotId);
+  }
+  cakes.push(...collected);
+  placementInteraction=createCakeInteraction({
+    host,scene,camera,cakes,slots:traySlots,workbench,render,panTo,getPan:()=>state.panTarget,
+    getViewWidth:()=>viewWidth,ensureAnimation,isReady:()=>window.sceneReady===true,
+    setTablePosition,saveShelfPlacement,
+  });
+  const arrivingCake = presentation && !collected.some(cake => cake.id === presentation.id)
+    ? await restoreShelfModel(presentation) : null;
   ready=true;resize();updateShadow();
   if (arrivingCake) {
-    const placement = new T.Group();
-    placement.name = 'Cake from the assembly worktop';
-    placement.userData.cakeId = cakes.length;
-    const home = () => workbench.homePosition(0);
-    placement.position.copy(home());
-    placement.position.x = camera.position.x + camera.left - .48;
-    placement.add(arrivingCake);
-    scene.add(placement);
+    const cake = createCustomCake(presentation, arrivingCake, null);
+    setTablePosition(cake);
     const loading = document.querySelector('#loading');
     loading.style.opacity = '0';
-    await slideCakeOntoCounter({ cake: placement, camera, home, render });
-    cakes.push({ id: placement.userData.cakeId, group: placement, slot: null, home, rackScale: .70 });
+    await slideCakeOntoCounter({ cake: cake.group, camera, home: cake.home, render });
+    cakes.push(cake);
     document.querySelector('#scene-status').textContent = '刚拼好的蛋糕已放到桌面上。';
   }
-  placementInteraction=createCakeInteraction({host,scene,camera,cakes,slots:traySlots,workbench,render,panTo,getPan:()=>state.panTarget,getViewWidth:()=>viewWidth,ensureAnimation,isReady:()=>ready});
+  placementInteraction.publishState();
   placementInteraction.sync();
   labelEditor=createLabelEditor({host,scene,camera,labels:paperLabels,workbench,render,isDragging:()=>placementInteraction.draggingCake()});
   render();
   const loading=document.querySelector('#loading');loading.style.opacity='0';setTimeout(()=>loading.remove(),450);
-  window.sceneReady=true;window.sceneVersion='cake-shelf-1.6';
+  window.sceneReady=true;window.sceneVersion='cake-shelf-storage-1';
 }catch(error){console.error(error);document.querySelector('#loading')?.remove();document.querySelector('#error').hidden=false;document.querySelector('#error-detail').textContent=error.message;}

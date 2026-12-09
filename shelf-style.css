@@ -54,3 +54,46 @@
   .interface .shelf-step { font-size: 9px; letter-spacing: 1px; }
   .shelf-step i { margin-right: 7px; }
 }
+.shelf-footer {
+  left: 0;
+  right: 0;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  align-items: center;
+  justify-content: center;
+}
+.shelf-home {
+  padding: 11px 14px;
+  border-radius: 4px;
+  color: #fff;
+  font: 500 clamp(13px, 1.2vw, 16px)/1.4 "PingFang SC", "Microsoft YaHei", sans-serif;
+  letter-spacing: 2px;
+  text-decoration: none;
+  text-shadow: 0 1px 4px #55402cd9, 0 0 7px #fffc, 0 0 16px #fff9;
+  pointer-events: auto;
+  transition: transform .22s ease-out, text-shadow .22s ease-out;
+}
+.shelf-home:is(:hover, :focus-visible) {
+  transform: scale(1.08);
+  text-shadow: 0 1px 4px #55402cd9, 0 0 9px #fff, 0 0 20px #fffc;
+}
+.shelf-home:focus-visible { outline: 1px solid #fff; }
+#shelf-storage-notice {
+  position: fixed;
+  z-index: 3;
+  left: 50%;
+  bottom: max(58px, calc(48px + env(safe-area-inset-bottom)));
+  width: max-content;
+  max-width: calc(100% - 32px);
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: #44382eee;
+  color: #fff;
+  font-size: 12px;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shelf-home { transition: none; }
+  .shelf-home:is(:hover, :focus-visible) { transform: none; }
+}

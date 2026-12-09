@@ -1274,7 +1274,11 @@ async function makeCombinedCake(slices) {
   const cake = new T.Group();
   cake.name = 'CombinedCake';
   const sectors = sliceSectors(slices);
-  const presentation = { sectors: [], details: [] };
+  const presentation = {
+    id: 'assembly:' + JSON.stringify(slices.map(slice => slice.id).sort()),
+    sectors: [],
+    details: [],
+  };
   const models = new Map();
   for (let i = 0; i < slices.length; i++) {
     const slice = slices[i], sector = sectors[i];
