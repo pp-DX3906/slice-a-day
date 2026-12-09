@@ -100,6 +100,7 @@ async function buildShelfCake(T, presentation, { loadPlate, loadCake, loadDecora
     const { model, shape } = models.get(flavor);
     const sector = createPresentedSector(T, model, shape, { start, end });
     sector.name = flavor;
+    sector.userData.shelfSector = true;
     cake.add(sector);
   }
   for (const [asset, index, matrix] of presentation.details) {

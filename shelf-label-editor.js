@@ -4,7 +4,7 @@ const STORAGE_KEY='day-by-slice:shelf-notes:v1';
 const FONT='"Shelf Script", "PingFang SC", "Microsoft YaHei", sans-serif';
 const LIMIT=300;
 
-export function createLabelEditor({host,scene,camera,labels,workbench,render,isDragging}){
+export function createLabelEditor({host,scene,camera,labels,workbench,render,isDragging,hasCollectedCake}){
   let notes={},active=null,storageAvailable=true,returnFocus=null;
   try{const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))notes=saved;}catch{}
   const targets=document.createElement('div');targets.id='label-targets';host.appendChild(targets);
@@ -60,6 +60,7 @@ export function createLabelEditor({host,scene,camera,labels,workbench,render,isD
     input.value=label.text;
     saveState.textContent=storageAvailable?'自动保存到当前浏览器':'本次打开期间保留';
     dialog.showModal();document.body.classList.add('editing-note');input.focus();input.setSelectionRange(input.value.length,input.value.length);
+    render();
   }
   input.addEventListener('input',save);
   input.addEventListener('compositionend',save);
@@ -68,12 +69,18 @@ export function createLabelEditor({host,scene,camera,labels,workbench,render,isD
     save();active=null;document.body.classList.remove('editing-note');
     document.querySelector('#scene-status').textContent=storageAvailable?'纸条已保存。':'纸条在本次打开期间保留。';
     returnFocus?.focus({preventScroll:true});
+    render();
   });
   for(const label of labels){
     label.text=typeof notes[label.id]==='string'?notes[label.id].slice(0,LIMIT):'';
     label.mesh=new T.Mesh(new T.PlaneGeometry(label.width*.94,label.height*.91),new T.MeshBasicMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,toneMapped:false}));
     label.mesh.name=`Tray note ${label.id}`;label.mesh.position.copy(label.position);label.mesh.visible=false;scene.add(label.mesh);
     label.button=document.createElement('button');label.button.type='button';label.button.className='label-target';label.button.dataset.slot=label.id;
+    label.hint = document.createElement('span');
+    label.hint.className = 'shelf-hint shelf-note-hint';
+    label.hint.textContent = '点击写点什么';
+    label.hint.setAttribute('aria-hidden', 'true');
+    label.button.appendChild(label.hint);
     label.button.addEventListener('pointerdown',event=>event.stopPropagation());
     label.button.addEventListener('click',event=>{event.stopPropagation();open(label);});
     targets.appendChild(label.button);draw(label);
@@ -96,6 +103,7 @@ export function createLabelEditor({host,scene,camera,labels,workbench,render,isD
         }
       }
       label.button.hidden=!visible;
+      label.hint.hidden=!!label.text||!hasCollectedCake(label.id);
       if(visible){label.button.style.left=`${(point.x+1)*width/2}px`;label.button.style.top=`${(1-point.y)*height/2}px`;label.button.style.width=`${pixelWidth}px`;label.button.style.height=`${Math.max(26,pixelHeight)}px`;}
     }
   }

@@ -97,3 +97,43 @@
   .shelf-home { transition: none; }
   .shelf-home:is(:hover, :focus-visible) { transform: none; }
 }
+.shelf-cake-actions {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  pointer-events: none;
+}
+.shelf-hint {
+  color: #626c5e;
+  font: 300 clamp(11px, 1vw, 13px)/1.4 "PingFang SC", "Microsoft YaHei", sans-serif;
+  letter-spacing: .08em;
+  text-shadow: 0 0 3px #fff9, 0 0 9px #ffffed;
+  white-space: nowrap;
+}
+.shelf-drag-hint {
+  position: absolute;
+  transform: translateY(-50%);
+}
+.shelf-note-hint {
+  position: absolute;
+  top: calc(50% + 9px);
+  left: 50%;
+  padding: 2px 6px;
+  transform: translateX(-50%);
+}
+.cake-dragging .shelf-note-hint { visibility: hidden; }
+#delete-shelf-cake {
+  position: absolute;
+  transform: translateY(-50%);
+  min-height: 32px;
+  padding: 6px 13px;
+  border: 1px solid #fff9;
+  border-radius: 24px;
+  background: #f8f2e6a8;
+  color: #677060;
+  font: 400 12px/1.4 "PingFang SC", "Microsoft YaHei", sans-serif;
+  letter-spacing: .08em;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+#delete-shelf-cake:hover { background: #fbf6e8de; }

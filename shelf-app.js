@@ -1,10 +1,10 @@
 import * as T from './shelf-assets-three.module.js';
 import { GLTFLoader } from './shelf-assets-GLTFLoader.js';
 import { CAKE_HOME_X, createWorkbench } from './shelf-workbench.js?v=shelf-storage-1';
-import { createCakeInteraction } from './shelf-cake-interaction.js?v=shelf-storage-1';
-import { createLabelEditor } from './shelf-label-editor.js?v=1.6.1';
+import { createCakeInteraction } from './shelf-cake-interaction.js?v=shelf-actions-1';
+import { createLabelEditor } from './shelf-label-editor.js?v=shelf-actions-1';
 
-import { receiveCakePresentation, createShelfCakeLoader, slideCakeOntoCounter } from './shelf-shelf-arrival.js?v=shelf-storage-1';
+import { receiveCakePresentation, createShelfCakeLoader, slideCakeOntoCounter } from './shelf-shelf-arrival.js?v=shelf-actions-1';
 import { openShelfStorage } from './shelf-shelf-storage.js';
 
 if (location.hash.startsWith('#cake-v1=')) document.documentElement.classList.add('cake-arrival');
@@ -93,8 +93,25 @@ function saveShelfPlacement(cake, slot) {
       return 'temporary';
     }
   };
-  const write = pendingPlacement = store();
+  return trackShelfWrite(store());
+}
+
+function trackShelfWrite(write) {
+  pendingPlacement = write;
   return write.finally(() => { if (pendingPlacement === write) pendingPlacement = null; });
+}
+
+function deleteShelfCake(cake) {
+  const remove = async () => {
+    try {
+      await shelfStorage.save({ id: cake.storageId, slotId: null, deleted: true });
+      return true;
+    } catch {
+      showShelfNotice('浏览器暂时无法删除这块蛋糕，请再试一次。');
+      return false;
+    }
+  };
+  return trackShelfWrite(remove());
 }
 
 document.querySelector('.shelf-home').addEventListener('click', event => {
@@ -304,7 +321,7 @@ function updateCamera(){
   placementInteraction?.sync();
   labelEditor?.update();
 }
-function render(){if(!ready)return;renderer.setRenderTarget(paintTarget);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(postScene,postCamera);labelEditor?.update();}
+function render(){if(!ready)return;renderer.setRenderTarget(paintTarget);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(postScene,postCamera);labelEditor?.update();placementInteraction?.updateActions();}
 function resize(){renderer.setSize(innerWidth,innerHeight);const size=renderer.getDrawingBufferSize(new T.Vector2());paintTarget.setSize(size.x,size.y);paintPass.uniforms.uResolution.value.copy(size);updateCamera();render();}
 function updateShadow(){sun.intensity=2.1+state.shadow*.95;sky.intensity=2.10-state.shadow*.70;fill.intensity=.38-state.shadow*.10;render();}
 function animatePan(time){
@@ -358,9 +375,10 @@ try{
   placementInteraction=createCakeInteraction({
     host,scene,camera,cakes,slots:traySlots,workbench,render,panTo,getPan:()=>state.panTarget,
     getViewWidth:()=>viewWidth,ensureAnimation,isReady:()=>window.sceneReady===true,
-    setTablePosition,saveShelfPlacement,
+    setTablePosition,saveShelfPlacement,deleteShelfCake,
   });
-  const arrivingCake = presentation && !collected.some(cake => cake.id === presentation.id)
+  const arrivingCake = presentation && !entries.get(presentation.id)?.deleted
+    && !collected.some(cake => cake.id === presentation.id)
     ? await restoreShelfModel(presentation) : null;
   ready=true;resize();updateShadow();
   if (arrivingCake) {
@@ -374,8 +392,11 @@ try{
   }
   placementInteraction.publishState();
   placementInteraction.sync();
-  labelEditor=createLabelEditor({host,scene,camera,labels:paperLabels,workbench,render,isDragging:()=>placementInteraction.draggingCake()});
+  labelEditor=createLabelEditor({
+    host,scene,camera,labels:paperLabels,workbench,render,isDragging:()=>placementInteraction.draggingCake(),
+    hasCollectedCake:placementInteraction.hasCollectedCake,
+  });
   render();
   const loading=document.querySelector('#loading');loading.style.opacity='0';setTimeout(()=>loading.remove(),450);
-  window.sceneReady=true;window.sceneVersion='cake-shelf-storage-1';
+  window.sceneReady=true;window.sceneVersion='cake-shelf-actions-1';
 }catch(error){console.error(error);document.querySelector('#loading')?.remove();document.querySelector('#error').hidden=false;document.querySelector('#error-detail').textContent=error.message;}
