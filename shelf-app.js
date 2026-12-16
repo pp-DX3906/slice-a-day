@@ -3,6 +3,7 @@ import { GLTFLoader } from './shelf-assets-GLTFLoader.js';
 import { CAKE_HOME_X, createWorkbench } from './shelf-workbench.js?v=shelf-storage-1';
 import { createCakeInteraction } from './shelf-cake-interaction.js?v=shelf-actions-1';
 import { createLabelEditor } from './shelf-label-editor.js?v=shelf-actions-1';
+import { sliceSectors } from './shelf-arrival-cake-composition.js?v=shelf-examples-1';
 
 import { receiveCakePresentation, createShelfCakeLoader, slideCakeOntoCounter } from './shelf-shelf-arrival.js?v=shelf-actions-1';
 import { openShelfStorage } from './shelf-shelf-storage.js';
@@ -251,24 +252,45 @@ function repeatRacks(){
 }
 
 async function placeFinishedCakes(){
-  const loader=new GLTFLoader();
-  const styles=await Promise.all([
-    loader.loadAsync('./shelf-assets-cake-style-01.glb'),
-    loader.loadAsync('./shelf-assets-cake-style-02.glb')
-  ]);
-  // Preserve the complete cakes and platters. Their default slots are the
-  // two top trays of the first rack; users can still move either cake.
-  styles.forEach((gltf,index)=>{
-    const model=gltf.scene;
-    const bounds=new T.Box3().setFromObject(model),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
-    const scale=.42/Math.max(size.x,size.z);
-    model.scale.setScalar(scale);
-    model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
-    model.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true;}});
+  const decoration = (asset, x, y, z, scale, mesh = 0) => [
+    asset, mesh, new T.Matrix4().makeScale(scale, scale, scale).setPosition(x, y, z).toArray(),
+  ];
+  const recipes = [
+    {
+      angle: .17,
+      slices: [['blueberry', 140], ['matcha', 115], ['chocolate', 105]],
+      details: [
+        decoration('fruit-blueberries-v2', .11, .483, .19, 2.8),
+        decoration('fruit-blueberries-v2', .16, .483, .18, 2.6, 1),
+        decoration('fruit-blueberries-v2', .144, .483, .23, 2.4, 2),
+        decoration('cream-rosette-lite', -.25, .405, .025, 1.55),
+        decoration('candle-star-stick', .14, .471, -.20, 1.45),
+      ],
+    },
+    {
+      angle: .45,
+      slices: [['lemon', 105], ['basque', 95], ['red-velvet', 85], ['taro', 75]],
+      details: [
+        decoration('fruit-orange-wedge-v3', .19, .405, .15, 2.7),
+        decoration('coconut-milk-jelly-fluffy-v2', -.18, .171, .19, 2.2),
+        decoration('cream-rosette-lite', -.16, .483, -.19, 1.6),
+        decoration('cereal-star-v2', .20, .434, -.17, 2.8),
+      ],
+    },
+  ];
+  const models = await Promise.all(recipes.map(({ angle, slices, details }) => {
+    const portions = sliceSectors(slices.map(([, minutes]) => ({ minutes })));
+    const sectors = portions.map(({ start, end }, index) => [slices[index][0], start, end]);
+    return restoreShelfModel({ angle, sectors, details });
+  }));
+  // Keep the example identities and their saved tray positions.
+  models.forEach((model,index)=>{
+    if(!model)return;
+    model.scale.multiplyScalar(.70);
+    const bounds=new T.Box3().setFromObject(model),center=bounds.getCenter(new T.Vector3());
+    model.position.set(-center.x,-bounds.min.y,-center.z);
     const placement=new T.Group();placement.name=`Finished cake style ${index+1}`;
     placement.userData.cakeId=index;
-    const slot=traySlots.find(s=>s.id===`0-4-${index}`);
-    placement.position.set(slot.x,slot.y+.0007,0);
     placement.add(model);scene.add(placement);
     cakes.push({
       id:index,storageId:`example:${index}`,label:`款式${index+1}`,group:placement,
@@ -398,5 +420,5 @@ try{
   });
   render();
   const loading=document.querySelector('#loading');loading.style.opacity='0';setTimeout(()=>loading.remove(),450);
-  window.sceneReady=true;window.sceneVersion='cake-shelf-actions-1';
+  window.sceneReady=true;window.sceneVersion='cake-shelf-examples-1';
 }catch(error){console.error(error);document.querySelector('#loading')?.remove();document.querySelector('#error').hidden=false;document.querySelector('#error-detail').textContent=error.message;}

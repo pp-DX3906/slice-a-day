@@ -1,7 +1,7 @@
 const assemblyTurn = Math.PI * 2;
 const assemblyRadius = .47;
 
-function sliceSectors(slices) {
+export function sliceSectors(slices) {
   const total = slices.reduce((minutes, slice) => minutes + slice.minutes, 0);
   let elapsed = 0;
   return slices.map((slice, index) => {
