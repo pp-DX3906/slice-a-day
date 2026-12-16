@@ -49,7 +49,9 @@ export function createCakePreview({ host, deleteCake }) {
   }
 
   function open(cake) {
-    if (dialog.open || active) return;
+    if (dialog.open) return;
+    // A new click can arrive before the previous dialog's close event.
+    if (active) reset();
     if (!renderer) {
       try {
         renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
@@ -108,7 +110,7 @@ export function createCakePreview({ host, deleteCake }) {
     if (pressedBackdrop && event.target === dialog) dialog.close();
     pressedBackdrop = false;
   });
-  dialog.addEventListener('close', () => {
+  function reset() {
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     pointer = null;
@@ -116,6 +118,10 @@ export function createCakePreview({ host, deleteCake }) {
     active = null;
     turntable.clear();
     renderer.renderLists.dispose();
+  }
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return;
+    reset();
     host.focus({ preventScroll: true });
   });
   remove.addEventListener('click', async () => {
