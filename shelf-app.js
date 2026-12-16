@@ -260,21 +260,21 @@ async function placeFinishedCakes(){
       angle: .17,
       slices: [['blueberry', 140], ['matcha', 115], ['chocolate', 105]],
       details: [
-        decoration('fruit-blueberries-v2', .11, .483, .19, 2.8),
-        decoration('fruit-blueberries-v2', .16, .483, .18, 2.6, 1),
-        decoration('fruit-blueberries-v2', .144, .483, .23, 2.4, 2),
-        decoration('cream-rosette-lite', -.25, .405, .025, 1.55),
-        decoration('candle-star-stick', .14, .471, -.20, 1.45),
+        decoration('fruit-blueberries-v2', .11, .483, .19, 4.1),
+        decoration('fruit-blueberries-v2', .16, .483, .18, 3.8, 1),
+        decoration('fruit-blueberries-v2', .144, .483, .23, 3.5, 2),
+        decoration('cream-rosette-lite', -.25, .405, .025, 2.4),
+        decoration('candle-star-stick', .14, .471, -.20, 2.25),
       ],
     },
     {
       angle: .45,
       slices: [['lemon', 105], ['basque', 95], ['red-velvet', 85], ['taro', 75]],
       details: [
-        decoration('fruit-orange-wedge-v3', .19, .405, .15, 2.7),
-        decoration('coconut-milk-jelly-fluffy-v2', -.18, .171, .19, 2.2),
-        decoration('cream-rosette-lite', -.16, .483, -.19, 1.6),
-        decoration('cereal-star-v2', .20, .434, -.17, 2.8),
+        decoration('fruit-orange-wedge-v3', .19, .405, .15, 4.2),
+        decoration('coconut-milk-jelly-fluffy-v2', -.18, .171, .19, 3.4),
+        decoration('cream-rosette-lite', -.16, .483, -.19, 2.45),
+        decoration('cereal-star-v2', .20, .434, -.17, 4.3),
       ],
     },
   ];
@@ -420,5 +420,5 @@ try{
   });
   render();
   const loading=document.querySelector('#loading');loading.style.opacity='0';setTimeout(()=>loading.remove(),450);
-  window.sceneReady=true;window.sceneVersion='cake-shelf-examples-1';
+  window.sceneReady=true;window.sceneVersion='cake-shelf-examples-2';
 }catch(error){console.error(error);document.querySelector('#loading')?.remove();document.querySelector('#error').hidden=false;document.querySelector('#error-detail').textContent=error.message;}
