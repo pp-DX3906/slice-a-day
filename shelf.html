@@ -6,14 +6,21 @@
   <meta name="theme-color" content="#e7d3bc">
   <meta name="description" content="Day by Slice 蛋糕陈列场景：手工瓷砖、灰绿水泥地与木托盘金属架。">
   <title>Day by Slice · 蛋糕陈列室</title>
-  <link rel="stylesheet" href="./shelf-style.css?v=shelf-actions-1">
+  <link rel="stylesheet" href="./shelf-style.css?v=shelf-preview-1">
 </head>
 <body>
-  <main id="scene" tabindex="0" aria-label="蛋糕陈列室。拖动蛋糕到空托盘即可保存。点击架上的蛋糕可删除，点击纸条可书写。滚轮或拖动空白处浏览架子。">
+  <main id="scene" tabindex="0" aria-label="蛋糕陈列室。拖动蛋糕到空托盘即可保存。点击蛋糕可以凑近看，点击纸条可以书写。滚轮或拖动空白处浏览架子。">
     <div class="shelf-cake-actions">
-      <button id="delete-shelf-cake" type="button" hidden>删除这块</button>
+      <span class="shelf-hover-hint shelf-cake-hover" aria-hidden="true" hidden>点击凑近看看</span>
     </div>
   </main>
+  <dialog id="cake-preview" aria-label="凑近看蛋糕">
+    <div class="cake-preview-stage"></div>
+    <button class="cake-preview-rotate" type="button" aria-label="左右拖动或按方向键旋转蛋糕"><span aria-hidden="true">⟷</span></button>
+    <button class="cake-preview-close" type="button" aria-label="关闭蛋糕预览" autofocus><span aria-hidden="true">×</span></button>
+    <button id="delete-shelf-cake" type="button" hidden>删除这块</button>
+    <p class="cake-preview-notice" role="status"></p>
+  </dialog>
   <output id="scene-status" class="sr-only" role="status" aria-live="polite"></output>
   <header class="interface">
     <div class="brand" lang="en">Day by Slice</div>
@@ -25,6 +32,6 @@
   <p id="shelf-storage-notice" role="status" hidden></p>
   <div id="loading" role="status"><span class="loading-mark">DAY BY SLICE</span><span>正在布置陈列室…</span></div>
   <div id="error" role="alert" hidden><p>场景暂时未能加载。</p><span id="error-detail"></span><button id="retry">重新加载</button></div>
-  <script type="module" src="./shelf-app.js?v=shelf-examples-2"></script>
+  <script type="module" src="./shelf-app.js?v=shelf-preview-1"></script>
 </body>
 </html>

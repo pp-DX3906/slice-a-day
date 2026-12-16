@@ -2,7 +2,7 @@ import * as T from './shelf-assets-three.module.js';
 
 export function createCakeInteraction({
   host,scene,camera,cakes,slots,workbench,render,panTo,getPan,getViewWidth,ensureAnimation,isReady,
-  setTablePosition,saveShelfPlacement,deleteShelfCake,
+  setTablePosition,saveShelfPlacement,deleteShelfCake,openCakePreview,
 }){
   const raycaster=new T.Raycaster(),pointer=new T.Vector2();
   const trayPlane=new T.Plane(new T.Vector3(0,0,1),0);
@@ -10,9 +10,9 @@ export function createCakeInteraction({
   const intersection=new T.Vector3(),occupants=new Map();
   const status=document.querySelector('#scene-status');
   const actions=host.querySelector('.shelf-cake-actions');
-  const deleteButton=actions.querySelector('#delete-shelf-cake');
+  const hoverHint=actions.querySelector('.shelf-cake-hover');
   const tableHints=new Map(),actionAnchor=new T.Vector3();
-  let action=null,hoveredSlot=null,pendingCake=null,selectedCake=null;
+  let action=null,hoveredSlot=null,pendingCake=null;
   const highlight=new T.Group();highlight.name='Available tray drop indicator';highlight.visible=false;
   const fillMaterial=new T.MeshBasicMaterial({color:0x91b4a0,transparent:true,opacity:.20,depthWrite:false});
   const fill=new T.Mesh(new T.PlaneGeometry(.522,.433),fillMaterial);fill.rotation.x=-Math.PI/2;highlight.add(fill);
@@ -72,17 +72,12 @@ export function createCakeInteraction({
         }
         positionAction(tableHints.get(cake),cake);
       }
-      if(selectedCake?.slot){
-        positionAction(deleteButton,selectedCake);
-        return;
-      }
     }
-    deleteButton.hidden=true;
+    if(!showActions)hoverHint.hidden=true;
   }
-  deleteButton.addEventListener('pointerdown',event=>event.stopPropagation());
-  deleteButton.addEventListener('click',async ()=>{
-    const cake=selectedCake;
-    if(!cake?.slot||pendingCake)return;
+
+  async function deleteCake(cake){
+    if(!cake?.presentation||!cake.slot||pendingCake)return false;
     pendingCake=cake;
     updateActions();
     const removed=await deleteShelfCake(cake);
@@ -94,12 +89,23 @@ export function createCakeInteraction({
       cake.group.traverse(part=>{
         if(part.userData.shelfSector)part.traverse(mesh=>{if(mesh.isMesh)mesh.geometry.dispose();});
       });
-      selectedCake=null;
       publishState();status.textContent='已删除这块蛋糕，托盘可以重新使用。';
-      host.focus({preventScroll:true});
     }
     render();
-  });
+    return removed;
+  }
+
+  function updateHover(event){
+    const cake=!pendingCake&&!event.target.closest('.label-target')&&pickCake(event);
+    host.classList.toggle('over-cake',!!cake);
+    hoverHint.hidden=!cake;
+    if(!cake)return;
+    const bounds=host.getBoundingClientRect();
+    const x=event.clientX-bounds.left+15;
+    const y=event.clientY-bounds.top+19;
+    hoverHint.style.left=`${T.MathUtils.clamp(x,8,bounds.width-hoverHint.offsetWidth-8)}px`;
+    hoverHint.style.top=`${T.MathUtils.clamp(y,8,bounds.height-hoverHint.offsetHeight-8)}px`;
+  }
   function pickCake(event){
     scene.updateMatrixWorld(true);raycaster.setFromCamera(coordinates(event),camera);
     const hit=raycaster.intersectObjects(cakes.map(cake=>cake.group),true)[0];
@@ -145,8 +151,7 @@ export function createCakeInteraction({
     hoveredSlot=null;highlight.visible=false;
     try{if(host.hasPointerCapture(previous.id))host.releasePointerCapture(previous.id);}catch{}
     if(accept&&previous.kind==='cake-press'){
-      const cake=previous.cake;
-      selectedCake=cake.presentation&&cake.slot&&selectedCake!==cake?cake:null;
+      openCakePreview(previous.cake);
     }
     if(previous.kind==='cake'){
       const cake=previous.cake,slot=accept?targetAt(previous.lastEvent):null;
@@ -177,6 +182,7 @@ export function createCakeInteraction({
   }
   host.addEventListener('pointerdown',event=>{
     if(event.button!==0||!isReady()||action||pendingCake)return;
+    hoverHint.hidden=true;
     const cake=pickCake(event);
     if(cake){
       const projected=cake.group.position.clone().project(camera);
@@ -185,7 +191,6 @@ export function createCakeInteraction({
       action={kind:'cake-press',id:event.pointerId,cake,offset,start:point,lastEvent:point,
         threshold:event.pointerType==='touch'?8:4};
     }else{
-      selectedCake=null;updateActions();
       action={kind:'pan',id:event.pointerId,x:event.clientX,pan:getPan()};host.classList.add('dragging');
     }
     host.setPointerCapture(event.pointerId);event.preventDefault();
@@ -195,7 +200,7 @@ export function createCakeInteraction({
       if(action.kind==='cake-press'){
         const distance=Math.hypot(event.clientX-action.start.clientX,event.clientY-action.start.clientY);
         if(distance<action.threshold)return;
-        action.kind='cake';selectedCake=null;
+        action.kind='cake';
         host.classList.add('carrying');status.textContent=`正在拖动${action.cake.label}，松手放入空托盘。`;
       }
       if(action.kind==='cake'){
@@ -203,21 +208,24 @@ export function createCakeInteraction({
         if(edgeVelocity())ensureAnimation();
       }else panTo(action.pan+(action.x-event.clientX)*getViewWidth()/host.clientWidth);
     }else if(!action&&event.pointerType==='mouse'&&isReady()){
-      host.classList.toggle('over-cake',!!pickCake(event));
+      updateHover(event);
     }
   });
+  host.addEventListener('wheel',()=>{hoverHint.hidden=true;});
   host.addEventListener('pointerup',event=>{if(action?.id===event.pointerId){if(action.kind==='cake')action.lastEvent={clientX:event.clientX,clientY:event.clientY};finish();}});
   host.addEventListener('pointercancel',event=>{if(action?.id===event.pointerId)finish(false);});
   host.addEventListener('lostpointercapture',event=>{if(action?.id===event.pointerId)finish(false);});
-  host.addEventListener('pointerleave',()=>{if(!action)host.classList.remove('over-cake');});
+  host.addEventListener('pointerleave',()=>{
+    hoverHint.hidden=true;
+    if(!action)host.classList.remove('over-cake');
+  });
   window.addEventListener('keydown',event=>{
     if(event.key!=='Escape')return;
     if(action){event.preventDefault();finish(false);}
-    else if(selectedCake&&!document.querySelector('#label-editor')?.open){selectedCake=null;updateActions();}
   });
   restoreSlots();
   return {
-    sync,edgeVelocity,publishState,updateActions,draggingCake:()=>action?.kind==='cake'||!!pendingCake,
+    sync,edgeVelocity,publishState,updateActions,deleteCake,draggingCake:()=>action?.kind==='cake'||!!pendingCake,
     hasCollectedCake:slotId=>cakes.some(cake=>cake.presentation&&cake.slot?.id===slotId),
   };
 }

@@ -22,7 +22,8 @@ export function createLabelEditor({host,scene,camera,labels,workbench,render,isD
   function descriptor(label){return `第${label.rack+1}组架子 · 第${5-label.level}层 · ${label.side===0?'左':'右'}侧`;}
   function setAccessibleName(label){
     label.button.setAttribute('aria-label',`${descriptor(label)}，编辑纸条${label.text?'：'+label.text:''}`);
-    label.button.title=label.text||'点击写下日期或心情';label.button.dataset.note=label.text;
+    label.button.dataset.note=label.text;
+    label.button.dataset.hoverNote=label.text||'点击写下日期或心情';
   }
   function linesFor(ctx,text,maxWidth){
     const lines=[];let line='';

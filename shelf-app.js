@@ -1,8 +1,9 @@
 import * as T from './shelf-assets-three.module.js';
 import { GLTFLoader } from './shelf-assets-GLTFLoader.js';
 import { CAKE_HOME_X, createWorkbench } from './shelf-workbench.js?v=shelf-storage-1';
-import { createCakeInteraction } from './shelf-cake-interaction.js?v=shelf-actions-1';
-import { createLabelEditor } from './shelf-label-editor.js?v=shelf-actions-1';
+import { createCakeInteraction } from './shelf-cake-interaction.js?v=shelf-preview-1';
+import { createLabelEditor } from './shelf-label-editor.js?v=shelf-preview-1';
+import { createCakePreview } from './shelf-cake-preview.js?v=shelf-preview-1';
 import { sliceSectors } from './shelf-arrival-cake-composition.js?v=shelf-examples-1';
 
 import { receiveCakePresentation, createShelfCakeLoader, slideCakeOntoCounter } from './shelf-shelf-arrival.js?v=shelf-actions-1';
@@ -31,6 +32,7 @@ let maxPan=0,viewWidth=4.8,animationFrame=0,previousFrame=0;
 let ready=false;
 const cakes=[];
 let placementInteraction=null,labelEditor=null;
+const cakePreview=createCakePreview({host,deleteCake:cake=>placementInteraction.deleteCake(cake)});
 const paperLabels=[];
 let shelfStorage, pendingPlacement, noticeTimer;
 const storageNotice = document.querySelector('#shelf-storage-notice');
@@ -371,7 +373,7 @@ host.addEventListener('wheel',event=>{
 document.querySelector('#retry').onclick=()=>location.reload();
 addEventListener('resize',resize);
 window.addEventListener('keydown',e=>{
-  if(e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement||document.querySelector('#label-editor')?.open||!ready)return;
+  if(e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement||labelEditor?.isOpen()||cakePreview.isOpen()||!ready)return;
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();panTo(state.panTarget+(e.key==='ArrowRight'?1:-1)*RACK_SPACING*.5);}
   if(e.key==='Home'){e.preventDefault();panTo(0);}if(e.key==='End'){e.preventDefault();panTo(maxPan);}
 });
@@ -397,7 +399,7 @@ try{
   placementInteraction=createCakeInteraction({
     host,scene,camera,cakes,slots:traySlots,workbench,render,panTo,getPan:()=>state.panTarget,
     getViewWidth:()=>viewWidth,ensureAnimation,isReady:()=>window.sceneReady===true,
-    setTablePosition,saveShelfPlacement,deleteShelfCake,
+    setTablePosition,saveShelfPlacement,deleteShelfCake,openCakePreview:cakePreview.open,
   });
   const arrivingCake = presentation && !entries.get(presentation.id)?.deleted
     && !collected.some(cake => cake.id === presentation.id)
@@ -420,5 +422,5 @@ try{
   });
   render();
   const loading=document.querySelector('#loading');loading.style.opacity='0';setTimeout(()=>loading.remove(),450);
-  window.sceneReady=true;window.sceneVersion='cake-shelf-examples-2';
+  window.sceneReady=true;window.sceneVersion='cake-shelf-preview-1';
 }catch(error){console.error(error);document.querySelector('#loading')?.remove();document.querySelector('#error').hidden=false;document.querySelector('#error-detail').textContent=error.message;}
