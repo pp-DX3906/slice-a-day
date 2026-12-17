@@ -57,7 +57,7 @@ export function createCakePreview({ host, deleteCake }) {
     const paperSpace = selectedSlice ? paperWidth + 30 : 0;
     const cakeArea = (width - paperSpace) / height;
     const diameter = Math.max(size.x, size.z);
-    const clearance = selectedSlice ? 1.19 : 1;
+    const clearance = selectedSlice && slices.length > 1 ? 1.19 : 1;
     const viewHeight = 1.12 * Math.max(diameter * clearance / cakeArea, size.y + diameter * Math.sin(elevation));
     camera.top = viewHeight / 2;
     camera.bottom = -camera.top;
@@ -93,18 +93,20 @@ export function createCakePreview({ host, deleteCake }) {
   function selectSlice(slice, clientX) {
     if (!slice && !selectedSlice) return;
     selectedSlice = selectedSlice === slice ? null : slice;
-    const moves = slices.map(piece => {
-      const to = new T.Vector3();
-      if (piece === selectedSlice) {
-        const { middle } = piece.userData.shelfSlice;
-        to.set(.17 * Math.cos(middle), .016, .17 * Math.sin(middle));
-      }
-      return { slice: piece, from: piece.position.clone(), to };
-    });
-    if (reducedMotion.matches) {
-      motion = null;
-      for (const move of moves) move.slice.position.copy(move.to);
-    } else motion = { start: performance.now(), moves };
+    if (slices.length > 1) {
+      const moves = slices.map(piece => {
+        const to = new T.Vector3();
+        if (piece === selectedSlice) {
+          const { middle } = piece.userData.shelfSlice;
+          to.set(.17 * Math.cos(middle), .016, .17 * Math.sin(middle));
+        }
+        return { slice: piece, from: piece.position.clone(), to };
+      });
+      if (reducedMotion.matches) {
+        motion = null;
+        for (const move of moves) move.slice.position.copy(move.to);
+      } else motion = { start: performance.now(), moves };
+    }
 
     dialog.toggleAttribute('data-slice-selected', !!selectedSlice);
     sliceNote.hidden = !selectedSlice;
