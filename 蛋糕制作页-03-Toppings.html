@@ -1296,12 +1296,12 @@ async function makeCombinedCake(slices) {
     const toppings = restoreAssemblyToppings(slice);
     placeCombinedToppings(toppings, model.userData.sliceFrame, sector, body);
     cake.add(toppings);
-    presentation.sectors.push([slice.slug, sector.start, sector.end]);
+    presentation.sectors.push([slice.slug, sector.start, sector.end, slice.id]);
     toppings.updateMatrixWorld(true);
     toppings.traverseVisible(part => {
       if (part.isMesh && part.userData.shelfSource) {
         const matrix = part.matrixWorld.toArray().map(value => Number(value.toFixed(7)));
-        presentation.details.push([...part.userData.shelfSource, matrix]);
+        presentation.details.push([...part.userData.shelfSource, matrix, i]);
       }
     });
   }

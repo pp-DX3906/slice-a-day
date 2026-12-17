@@ -3,6 +3,9 @@ import * as T from './shelf-assets-three.module.js';
 export function createCakePreview({ host, deleteCake }) {
   const dialog = document.querySelector('#cake-preview');
   const stage = dialog.querySelector('.cake-preview-stage');
+  const sliceHint = stage.querySelector('.cake-slice-hint');
+  const sliceNote = stage.querySelector('.cake-slice-note');
+  const noteText = sliceNote.querySelector('p');
   const rotate = dialog.querySelector('.cake-preview-rotate');
   const remove = dialog.querySelector('#delete-shelf-cake');
   const close = dialog.querySelector('.cake-preview-close');
@@ -10,6 +13,9 @@ export function createCakePreview({ host, deleteCake }) {
   const scene = new T.Scene();
   const turntable = new T.Group();
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 15);
+  const ray = new T.Raycaster();
+  const mouse = new T.Vector2();
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const elevation = T.MathUtils.degToRad(24);
   camera.position.set(0, Math.sin(elevation) * 4, Math.cos(elevation) * 4);
   camera.lookAt(0, 0, 0);
@@ -22,10 +28,20 @@ export function createCakePreview({ host, deleteCake }) {
 
   let renderer, active, size, pointer, frame = 0;
   let pressedBackdrop = false;
+  let slices = [], selectedSlice = null, motion = null;
 
-  function draw() {
+  function draw(now) {
     frame = 0;
-    if (dialog.open) renderer.render(scene, camera);
+    if (!dialog.open) return;
+    if (motion) {
+      const progress = T.MathUtils.clamp((now - motion.start) / 235, 0, 1);
+      for (const { slice, from, to } of motion.moves) {
+        slice.position.lerpVectors(from, to, 1 - (1 - progress) ** 3);
+      }
+      if (progress < 1) scheduleDraw();
+      else motion = null;
+    }
+    renderer.render(scene, camera);
   }
 
   function scheduleDraw() {
@@ -37,15 +53,71 @@ export function createCakePreview({ host, deleteCake }) {
     const { clientWidth: width, clientHeight: height } = stage;
     if (!width || !height) return;
     const aspect = width / height;
+    const paperWidth = Math.min(220, height * .49, width * .35);
+    const paperSpace = selectedSlice ? paperWidth + 30 : 0;
+    const cakeArea = (width - paperSpace) / height;
     const diameter = Math.max(size.x, size.z);
-    const viewHeight = 1.12 * Math.max(diameter / aspect, size.y + diameter * Math.sin(elevation));
+    const clearance = selectedSlice ? 1.19 : 1;
+    const viewHeight = 1.12 * Math.max(diameter * clearance / cakeArea, size.y + diameter * Math.sin(elevation));
     camera.top = viewHeight / 2;
     camera.bottom = -camera.top;
     camera.right = camera.top * aspect;
     camera.left = -camera.right;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
+    const offset = paperSpace / 2 * (sliceNote.dataset.side === 'left' ? 1 : -1);
+    turntable.position.x = offset * (camera.right - camera.left) / width;
+    rotate.style.setProperty('--cake-detail-offset', offset + 'px');
+    sliceNote.style.width = paperWidth + 'px';
     scheduleDraw();
+  }
+
+  function hitSlice(event) {
+    if (!active || event.target !== renderer.domElement) return null;
+    const { left, top, width, height } = renderer.domElement.getBoundingClientRect();
+    mouse.set((event.clientX - left) / width * 2 - 1, 1 - (event.clientY - top) / height * 2);
+    scene.updateMatrixWorld(true);
+    ray.setFromCamera(mouse, camera);
+    let hit = ray.intersectObject(turntable, true)[0]?.object;
+    while (hit && !hit.userData.shelfSlice) hit = hit.parent;
+    return hit ?? null;
+  }
+
+  function noteFor(slice) {
+    const id = slice.userData.shelfSlice.sliceId;
+    if (!id) return '';
+    try { return localStorage.getItem('day-by-slice:slice-note:v1:' + id) ?? ''; }
+    catch { return ''; }
+  }
+
+  function selectSlice(slice, clientX) {
+    if (!slice && !selectedSlice) return;
+    selectedSlice = selectedSlice === slice ? null : slice;
+    const moves = slices.map(piece => {
+      const to = new T.Vector3();
+      if (piece === selectedSlice) {
+        const { middle } = piece.userData.shelfSlice;
+        to.set(.17 * Math.cos(middle), .016, .17 * Math.sin(middle));
+      }
+      return { slice: piece, from: piece.position.clone(), to };
+    });
+    if (reducedMotion.matches) {
+      motion = null;
+      for (const move of moves) move.slice.position.copy(move.to);
+    } else motion = { start: performance.now(), moves };
+
+    dialog.toggleAttribute('data-slice-selected', !!selectedSlice);
+    sliceNote.hidden = !selectedSlice;
+    sliceHint.hidden = true;
+    if (selectedSlice) {
+      const bounds = stage.getBoundingClientRect();
+      sliceNote.dataset.side = clientX < bounds.left + bounds.width / 2 ? 'left' : 'right';
+      const text = noteFor(selectedSlice);
+      sliceNote.classList.toggle('is-blank', !text.trim());
+      noteText.textContent = text.trim() ? text : '这片还没有记录';
+      noteText.scrollTop = 0;
+    }
+    resize();
   }
 
   function open(cake) {
@@ -66,6 +138,7 @@ export function createCakePreview({ host, deleteCake }) {
       stage.appendChild(renderer.domElement);
     }
     const model = cake.group.clone(true);
+    model.traverse(object => { if (object.userData.shelfSlice) slices.push(object); });
     model.position.set(0, 0, 0);
     const bounds = new T.Box3().setFromObject(model);
     model.position.sub(bounds.getCenter(new T.Vector3()));
@@ -82,8 +155,24 @@ export function createCakePreview({ host, deleteCake }) {
 
   function spin(delta) {
     turntable.rotation.y = (turntable.rotation.y + delta) % (2 * Math.PI);
+    sliceHint.hidden = true;
     scheduleDraw();
   }
+
+  stage.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse') return;
+    const slice = hitSlice(event);
+    renderer.domElement.classList.toggle('over-slice', !!slice);
+    sliceHint.hidden = !slice;
+    if (!slice) return;
+    const bounds = stage.getBoundingClientRect();
+    sliceHint.style.left = T.MathUtils.clamp(event.clientX - bounds.left + 14, 6, bounds.width - sliceHint.offsetWidth - 6) + 'px';
+    sliceHint.style.top = T.MathUtils.clamp(event.clientY - bounds.top + 16, 6, bounds.height - sliceHint.offsetHeight - 6) + 'px';
+  });
+  stage.addEventListener('pointerleave', () => { sliceHint.hidden = true; });
+  stage.addEventListener('click', event => {
+    if (event.target === renderer.domElement) selectSlice(hitSlice(event), event.clientX);
+  });
 
   rotate.addEventListener('pointerdown', event => {
     if (event.button !== 0 || pointer) return;
@@ -116,6 +205,12 @@ export function createCakePreview({ host, deleteCake }) {
     pointer = null;
     pressedBackdrop = false;
     active = null;
+    selectedSlice = null;
+    motion = null;
+    slices = [];
+    sliceHint.hidden = sliceNote.hidden = true;
+    noteText.textContent = '';
+    dialog.removeAttribute('data-slice-selected');
     turntable.clear();
     renderer.renderLists.dispose();
   }

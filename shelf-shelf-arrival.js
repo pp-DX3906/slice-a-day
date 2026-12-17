@@ -41,18 +41,37 @@ function validatePresentation({ id, angle, sectors, details }) {
       || !Number.isFinite(angle) || Math.abs(angle) > turn + 1 || !Array.isArray(sectors)
       || !sectors.length || !Array.isArray(details)) throw new Error('Invalid cake presentation');
   let previous = 0;
-  for (const [flavor, start, end] of sectors) {
+  for (const [flavor, start, end, sliceId] of sectors) {
     if (!arrivalAssets.cakes.includes(flavor) || start !== previous
-        || !Number.isFinite(end) || end <= start || end > turn) throw new Error('Invalid slice sector');
+        || !Number.isFinite(end) || end <= start || end > turn
+        || (sliceId !== undefined && (typeof sliceId !== 'string' || !sliceId || sliceId.length > 512))) {
+      throw new Error('Invalid slice sector');
+    }
     previous = end;
   }
   if (previous !== turn) throw new Error('Incomplete circle');
-  for (const [asset, index, matrix] of details) {
+  for (const [asset, index, matrix, sectorIndex] of details) {
     if (!arrivalAssets.toppings.includes(asset) || !Number.isSafeInteger(index) || index < 0
-        || !Array.isArray(matrix) || matrix.length !== 16 || !matrix.every(Number.isFinite)) {
+        || !Array.isArray(matrix) || matrix.length !== 16 || !matrix.every(Number.isFinite)
+        || (sectorIndex !== undefined && (!Number.isInteger(sectorIndex) || sectorIndex < 0 || sectorIndex >= sectors.length))) {
       throw new Error('Invalid decoration');
     }
   }
+}
+
+function earlierSliceIds({ id, sectors }) {
+  if (!id?.startsWith('assembly:') || sectors.every(sector => sector[3])) return [];
+  try {
+    const ids = new Set(JSON.parse(id.slice('assembly:'.length)));
+    const recorded = JSON.parse(localStorage.getItem('day-by-slice:completed-slices:v1') || '[]');
+    // Older cakes only stored an unordered set of IDs. The worktop records
+    // retain the original assembly order, including repeated flavors.
+    const matches = recorded.filter(slice => ids.has(slice.id));
+    if (matches.length === sectors.length && matches.every((slice, i) => slice.slug === sectors[i][0])) {
+      return matches.map(slice => slice.id);
+    }
+  } catch {}
+  return [];
 }
 
 export function createShelfCakeLoader(T, loader) {
@@ -96,21 +115,29 @@ async function buildShelfCake(T, presentation, { loadPlate, loadCake, loadDecora
 
   const cake = new T.Group();
   cake.name = 'Transferred cake';
-  for (const [flavor, start, end] of presentation.sectors) {
+  const storedIds = earlierSliceIds(presentation);
+  const slices = presentation.sectors.map(([flavor, start, end, sliceId], i) => {
     const { model, shape } = models.get(flavor);
     const sector = createPresentedSector(T, model, shape, { start, end });
-    sector.name = flavor;
     sector.userData.shelfSector = true;
-    cake.add(sector);
-  }
-  for (const [asset, index, matrix] of presentation.details) {
+    const slice = new T.Group();
+    slice.name = flavor;
+    slice.userData.shelfSlice = { middle: (start + end) / 2, sliceId: sliceId ?? storedIds[i] };
+    slice.add(sector);
+    cake.add(slice);
+    return slice;
+  });
+  for (const [asset, index, matrix, sectorIndex] of presentation.details) {
     const source = toppings.get(asset)[index];
     if (!source) throw new Error('Missing decoration geometry');
     const mesh = new T.Mesh(source.geometry, source.material);
     mesh.name = source.name;
     mesh.matrix.fromArray(matrix);
     mesh.matrixAutoUpdate = false;
-    cake.add(mesh);
+    // Existing cakes and the built-in examples place decorations in cake space.
+    const angle = T.MathUtils.euclideanModulo(Math.atan2(matrix[14], matrix[12]), Math.PI * 2);
+    const slice = slices[sectorIndex ?? presentation.sectors.findIndex(([, start, end]) => angle >= start && angle < end)];
+    (slice ?? cake).add(mesh);
   }
 
   const serving = new T.Group();

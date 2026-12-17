@@ -3,10 +3,10 @@ import { GLTFLoader } from './shelf-assets-GLTFLoader.js';
 import { CAKE_HOME_X, createWorkbench } from './shelf-workbench.js?v=shelf-storage-1';
 import { createCakeInteraction } from './shelf-cake-interaction.js?v=shelf-preview-1';
 import { createLabelEditor } from './shelf-label-editor.js?v=shelf-preview-1';
-import { createCakePreview } from './shelf-cake-preview.js?v=shelf-preview-2';
+import { createCakePreview } from './shelf-cake-preview.js?v=shelf-slice-notes-1';
 import { sliceSectors } from './shelf-arrival-cake-composition.js?v=shelf-examples-1';
 
-import { receiveCakePresentation, createShelfCakeLoader, slideCakeOntoCounter } from './shelf-shelf-arrival.js?v=shelf-actions-1';
+import { receiveCakePresentation, createShelfCakeLoader, slideCakeOntoCounter } from './shelf-shelf-arrival.js?v=shelf-slice-notes-1';
 import { openShelfStorage } from './shelf-shelf-storage.js';
 
 if (location.hash.startsWith('#cake-v1=')) document.documentElement.classList.add('cake-arrival');
@@ -438,5 +438,5 @@ try{
   });
   render();
   const loading=document.querySelector('#loading');loading.style.opacity='0';setTimeout(()=>loading.remove(),450);
-  window.sceneReady=true;window.sceneVersion='cake-shelf-garnishes-1';
+  window.sceneReady=true;window.sceneVersion='cake-shelf-slice-notes-1';
 }catch(error){console.error(error);document.querySelector('#loading')?.remove();document.querySelector('#error').hidden=false;document.querySelector('#error-detail').textContent=error.message;}

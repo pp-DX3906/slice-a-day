@@ -166,7 +166,42 @@
   backdrop-filter: blur(8px);
 }
 #cake-preview[open] { animation: show-cake-preview .24s ease-out both; }
-.cake-preview-stage { height: min(58dvh, 480px); }
+.cake-preview-stage { position: relative; height: min(58dvh, 480px); }
+.cake-preview-stage canvas.over-slice { cursor: pointer; }
+.cake-slice-hint { position: absolute; z-index: 2; }
+@font-face {
+  font-family: "Napkin Chinese";
+  src: local("PingFangSC-Light"), local("PingFang SC Light"), local("Microsoft YaHei Light"),
+       local("Noto Sans CJK SC Light"), local("Microsoft YaHei"), local("Noto Sans CJK SC");
+  font-weight: 400;
+  unicode-range: U+2E80-2FFF, U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+20000-2FA1F;
+}
+.cake-slice-note {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  right: 4px;
+  aspect-ratio: 1;
+  transform: translateY(-50%);
+  background: #f2efe9 url("./shelf-assets-slice-napkin-photo.jpg") center / 117% 123% no-repeat;
+  box-shadow: 0 7px 23px #352a2544;
+  animation: reveal-slice-note .21s ease-out both;
+}
+.cake-slice-note[data-side="left"] { right: auto; left: 4px; }
+.cake-slice-note-text {
+  position: absolute;
+  inset: 15% 14%;
+  margin: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  color: #4c493f;
+  font: 400 clamp(12px, 1.28vw, 17px)/1.6 "Napkin Chinese", "Kaiti SC", STKaiti, KaiTi, "Songti SC", serif;
+}
+.cake-slice-note.is-blank .cake-slice-note-text { display: grid; place-items: center; color: #716c61; text-align: center; }
+@keyframes reveal-slice-note { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: none; } }
 .cake-preview-rotate,
 .cake-preview-close {
   display: grid;
@@ -184,6 +219,7 @@
 .cake-preview-close:focus-visible { outline: 1px solid #fff; }
 .cake-preview-rotate {
   position: relative;
+  transform: translateX(var(--cake-detail-offset, 0px));
   width: 100px;
   min-height: 46px;
   margin: -28px auto 0;
@@ -217,6 +253,7 @@
   pointer-events: auto;
 }
 #delete-shelf-cake:hover { background: #fbf6e8de; }
+#cake-preview[data-slice-selected] #delete-shelf-cake { top: auto; bottom: 4px; transform: none; }
 .cake-preview-notice {
   position: absolute;
   top: 100%;
@@ -229,4 +266,4 @@
 }
 @keyframes show-cake-preview { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
 @media (max-width: 760px) { #delete-shelf-cake { top: auto; bottom: 4px; transform: none; } }
-@media (prefers-reduced-motion: reduce) { #cake-preview[open] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #cake-preview[open], .cake-slice-note { animation: none; } }

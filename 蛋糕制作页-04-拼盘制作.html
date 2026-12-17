@@ -104,45 +104,18 @@ main[data-ready] #viewport { visibility: visible; }
   backdrop-filter: blur(5px);
 }
 #slice-napkin[open] { animation: spread-napkin .32s cubic-bezier(.2,.75,.25,1) both; }
+@font-face {
+  font-family: "Napkin Chinese";
+  src: local("PingFangSC-Light"), local("PingFang SC Light"), local("Microsoft YaHei Light"),
+       local("Noto Sans CJK SC Light"), local("Microsoft YaHei"), local("Noto Sans CJK SC");
+  font-weight: 400;
+  unicode-range: U+2E80-2FFF, U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+20000-2FA1F;
+}
 .slice-napkin-paper {
   position: relative;
   aspect-ratio: 1;
-  isolation: isolate;
-  background-color: #f4f2eb;
-  background-image:
-    radial-gradient(ellipse at 14% 12%, #ede7db80, transparent 44%),
-    radial-gradient(ellipse at 85% 81%, #d8cfc163, transparent 41%),
-    repeating-linear-gradient(107deg, #d3ccbe12 0 1px, #fffffa35 1px 2px, transparent 2px 5px);
-  box-shadow: 0 18px 52px #251e1b52, inset 0 0 36px #d0c9ba5c;
-}
-.slice-napkin-paper::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  background-image:
-    linear-gradient(0deg, transparent 24.65%, #978b7655 24.99%, #fffcf5fa 25.22%, transparent 25.6%,
-     transparent 49.65%, #a4978250 49.99%, #fffef8ec 50.23%, transparent 50.63%,
-     transparent 74.65%, #a2968450 74.99%, #fffdf6f0 75.25%, transparent 75.72%),
-    linear-gradient(90deg, transparent 24.58%, #978c7758 24.98%, #fffdf4e9 25.22%, transparent 25.62%,
-     transparent 49.67%, #a1937e50 49.98%, #fffdf1f0 50.22%, transparent 50.72%,
-     transparent 74.65%, #a4948050 74.98%, #fffdf4e9 75.25%, transparent 75.63%),
-    radial-gradient(ellipse at 34% 20%, #fffdfa75, transparent 25%),
-    linear-gradient(127deg, transparent 73%, #c9bda83b 75%, #fffcf189 75.8%, transparent 77%);
-}
-.slice-napkin-paper::after {
-  content: '';
-  position: absolute;
-  inset: 2.8%;
-  padding: 6%;
-  border: 1px solid #b9ad992c;
-  pointer-events: none;
-  z-index: -1;
-  background: radial-gradient(circle, #b1a48c63 0 .55px, transparent 1px) 0 0 / 4px 4px,
-    radial-gradient(circle, #fffef8ee 0 .7px, transparent 1.1px) 1px 1px / 4px 4px;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
+  background: #f2efe9 url("./shelf-assets-slice-napkin-photo.jpg") center / 117% 123% no-repeat;
+  box-shadow: 0 18px 52px #251e1b52;
 }
 #slice-note {
   position: absolute;
@@ -157,7 +130,7 @@ main[data-ready] #viewport { visibility: visible; }
   background: transparent;
   color: #4c493f;
   caret-color: #6f705e;
-  font: 400 clamp(18px, 3.4vmin, 28px)/1.65 "Kaiti SC", STKaiti, KaiTi, "Songti SC", serif;
+  font: 400 clamp(18px, 3.4vmin, 28px)/1.65 "Napkin Chinese", "Kaiti SC", STKaiti, KaiTi, "Songti SC", serif;
 }
 #slice-note::placeholder { color: #9e9689; font-size: .74em; }
 #slice-note-prompt {
