@@ -268,14 +268,11 @@
 @media (max-width: 760px) { #delete-shelf-cake { top: auto; bottom: 4px; transform: none; } }
 @media (prefers-reduced-motion: reduce) { #cake-preview[open], .cake-slice-note { animation: none; } }
 
-.shelf-header-controls {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: end;
-  align-items: center;
-  gap: 8px 14px;
-}
 #cloud-shelf-toggle {
+  position: absolute;
+  right: max(clamp(14px, 2.5vw, 32px), env(safe-area-inset-right));
+  top: 50%;
+  transform: translateY(-50%);
   pointer-events: auto;
   min-height: 30px;
   padding: 5px 10px;
