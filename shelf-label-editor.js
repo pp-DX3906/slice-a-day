@@ -4,9 +4,10 @@ const STORAGE_KEY='day-by-slice:shelf-notes:v1';
 const FONT='"Shelf Script", "PingFang SC", "Microsoft YaHei", sans-serif';
 const LIMIT=300;
 
-export function createLabelEditor({host,scene,camera,labels,workbench,render,isDragging,hasCollectedCake}){
+export function createLabelEditor({host,scene,camera,labels,workbench,render,isDragging,hasCollectedCake,cloudNotes,saveCloudLabel}){
   let notes={},active=null,storageAvailable=true,returnFocus=null;
-  try{const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))notes=saved;}catch{}
+  if (saveCloudLabel) notes=cloudNotes;
+  else try{const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))notes=saved;}catch{}
   const targets=document.createElement('div');targets.id='label-targets';host.appendChild(targets);
   const dialog=document.createElement('dialog');dialog.id='label-editor';dialog.setAttribute('aria-labelledby','label-heading');
   dialog.innerHTML=`<section class="note-sheet">
@@ -17,6 +18,7 @@ export function createLabelEditor({host,scene,camera,labels,workbench,render,isD
   </section>`;
   document.body.appendChild(dialog);
   const input=dialog.querySelector('textarea'),saveState=dialog.querySelector('#label-save-state');
+  const closeButton=dialog.querySelector('.note-close');
   const raycaster=new T.Raycaster(),pointer=new T.Vector2(),bounds=new T.Box3();
 
   function descriptor(label){return `第${label.rack+1}组架子 · 第${5-label.level}层 · ${label.side===0?'左':'右'}侧`;}
@@ -48,7 +50,7 @@ export function createLabelEditor({host,scene,camera,labels,workbench,render,isD
     label.texture.needsUpdate=true;
   }
   function save(){
-    if(!active)return;
+    if(!active||saveCloudLabel)return;
     active.text=input.value.slice(0,LIMIT);notes[active.id]=active.text;
     if(!active.text)delete notes[active.id];
     try{localStorage.setItem(STORAGE_KEY,JSON.stringify(notes));storageAvailable=true;}catch{storageAvailable=false;}
@@ -59,16 +61,37 @@ export function createLabelEditor({host,scene,camera,labels,workbench,render,isD
     if(isDragging()||dialog.open)return;
     active=label;returnFocus=label.button;
     input.value=label.text;
-    saveState.textContent=storageAvailable?'自动保存到当前浏览器':'本次打开期间保留';
+    saveState.textContent=saveCloudLabel?'关闭时同步到云端':storageAvailable?'自动保存到当前浏览器':'本次打开期间保留';
     dialog.showModal();document.body.classList.add('editing-note');input.focus();input.setSelectionRange(input.value.length,input.value.length);
     render();
   }
   input.addEventListener('input',save);
   input.addEventListener('compositionend',save);
-  dialog.querySelector('.note-close').addEventListener('click',()=>dialog.close());
+  async function close() {
+    if (closeButton.disabled) return;
+    if (saveCloudLabel && active && input.value !== active.text) {
+      closeButton.disabled = true;
+      input.readOnly = true;
+      saveState.textContent='正在同步…';
+      try {
+        await saveCloudLabel(active.id,input.value);
+        active.text=input.value;
+        draw(active);
+      } catch {
+        saveState.textContent='同步失败，纸条还在编辑框里。请重试。';
+        return;
+      } finally {
+        closeButton.disabled = false;
+        input.readOnly = false;
+      }
+    }
+    dialog.close();
+  }
+  closeButton.addEventListener('click',close);
+  if (saveCloudLabel) dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
   dialog.addEventListener('close',()=>{
     save();active=null;document.body.classList.remove('editing-note');
-    document.querySelector('#scene-status').textContent=storageAvailable?'纸条已保存。':'纸条在本次打开期间保留。';
+    document.querySelector('#scene-status').textContent=(saveCloudLabel||storageAvailable)?'纸条已保存。':'纸条在本次打开期间保留。';
     returnFocus?.focus({preventScroll:true});
     render();
   });
@@ -109,12 +132,18 @@ export function createLabelEditor({host,scene,camera,labels,workbench,render,isD
     }
   }
   document.fonts.load(`400 44px "Shelf Script"`).then(()=>{for(const label of labels)draw(label);render();}).catch(()=>{});
-  window.addEventListener('storage',event=>{
+  function replaceNotes(incoming) {
+    notes=incoming;
+    for(const label of labels)if(label!==active){
+      const text=typeof incoming[label.id]==='string'?incoming[label.id].slice(0,LIMIT):'';
+      if(text!==label.text){label.text=text;draw(label);}
+    }
+    render();
+  }
+  if (!saveCloudLabel) window.addEventListener('storage',event=>{
     if(event.key!==STORAGE_KEY)return;
     let incoming={};try{incoming=JSON.parse(event.newValue||'{}')||{};}catch{return;}
-    notes=incoming;
-    for(const label of labels)if(label!==active){label.text=typeof incoming[label.id]==='string'?incoming[label.id].slice(0,LIMIT):'';draw(label);}
-    render();
+    replaceNotes(incoming);
   });
-  update();return {update,isOpen:()=>dialog.open};
+  update();return {update,replaceNotes,isOpen:()=>dialog.open};
 }

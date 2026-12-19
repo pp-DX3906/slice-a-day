@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#e7d3bc">
   <meta name="description" content="Day by Slice 蛋糕陈列场景：手工瓷砖、灰绿水泥地与木托盘金属架。">
   <title>Day by Slice · 蛋糕陈列室</title>
-  <link rel="stylesheet" href="./shelf-style.css?v=shelf-slice-notes-1">
+  <link rel="stylesheet" href="./shelf-style.css?v=cloud-shelf-1">
 </head>
 <body>
   <main id="scene" tabindex="0" aria-label="蛋糕陈列室。拖动蛋糕到空托盘即可保存。点击蛋糕可以凑近看，点击纸条可以书写。滚轮或拖动空白处浏览架子。">
@@ -29,14 +29,30 @@
   <output id="scene-status" class="sr-only" role="status" aria-live="polite"></output>
   <header class="interface">
     <div class="brand" lang="en">Day by Slice</div>
-    <div class="location shelf-step"><i>04</i> 蛋糕陈列室</div>
+    <div class="shelf-header-controls">
+      <button id="cloud-shelf-toggle" type="button" hidden>同步展架</button>
+      <div class="location shelf-step"><i>04</i> 蛋糕陈列室</div>
+    </div>
   </header>
   <footer class="interface shelf-footer">
     <a class="shelf-home" href="./">回首页</a>
   </footer>
+  <dialog id="cloud-shelf-dialog" aria-labelledby="cloud-shelf-heading">
+    <h2 id="cloud-shelf-heading">同步展示架</h2>
+    <p class="cloud-shelf-account"></p>
+    <form>
+      <p>两台设备登录同一展架账号，即可查看同一批蛋糕和记录。</p>
+      <label>邮箱 <input type="email" name="email" autocomplete="username" required></label>
+      <label>密码 <input type="password" name="password" autocomplete="current-password" required></label>
+      <button type="submit">登录</button>
+    </form>
+    <p role="status"></p>
+    <button type="button" data-sign-out hidden>退出同步</button>
+    <button type="button" data-close>关闭</button>
+  </dialog>
   <p id="shelf-storage-notice" role="status" hidden></p>
   <div id="loading" role="status"><span class="loading-mark">DAY BY SLICE</span><span>正在布置陈列室…</span></div>
   <div id="error" role="alert" hidden><p>场景暂时未能加载。</p><span id="error-detail"></span><button id="retry">重新加载</button></div>
-  <script type="module" src="./shelf-app.js?v=shelf-single-slice-1"></script>
+  <script type="module" src="./shelf-app.js?v=cloud-shelf-1"></script>
 </body>
 </html>

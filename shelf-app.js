@@ -1,22 +1,33 @@
 import * as T from './shelf-assets-three.module.js';
 import { GLTFLoader } from './shelf-assets-GLTFLoader.js';
 import { CAKE_HOME_X, createWorkbench } from './shelf-workbench.js?v=shelf-storage-1';
-import { createCakeInteraction } from './shelf-cake-interaction.js?v=shelf-preview-1';
-import { createLabelEditor } from './shelf-label-editor.js?v=shelf-preview-1';
-import { createCakePreview } from './shelf-cake-preview.js?v=shelf-single-slice-1';
+import { createCakeInteraction, freeCakeGeometry } from './shelf-cake-interaction.js?v=cloud-shelf-1';
+import { createLabelEditor } from './shelf-label-editor.js?v=cloud-shelf-1';
+import { createCakePreview } from './shelf-cake-preview.js?v=cloud-shelf-1';
 import { sliceSectors } from './shelf-arrival-cake-composition.js?v=shelf-examples-1';
 
 import { receiveCakePresentation, createShelfCakeLoader, slideCakeOntoCounter } from './shelf-shelf-arrival.js?v=shelf-slice-notes-1';
 import { openShelfStorage } from './shelf-shelf-storage.js';
+import { openCloudShelf, collectSliceNotes } from './shelf-cloud-shelf.js?v=cloud-shelf-1';
 
 if (location.hash.startsWith('#cake-v1=')) document.documentElement.classList.add('cake-arrival');
 const incomingPresentation = receiveCakePresentation();
 const loadShelfCake = createShelfCakeLoader(T, new GLTFLoader());
-const storedShelf = openShelfStorage().then(async storage => ({ storage, entries: await storage.read() }))
-  .catch(error => {
-    console.warn('The cake shelf could not read local storage.', error);
-    return { storage: null, entries: [] };
-  });
+const storedShelf = (async () => {
+  const cloud = await openCloudShelf();
+  const storage = cloud ?? await openShelfStorage();
+  let entries = [], labels = {};
+  try {
+    [entries, labels] = await Promise.all([storage.read(), cloud?.readLabels() ?? {}]);
+    return { cloud, storage, entries, labels };
+  } catch (error) {
+    console.warn('Could not read the cake shelf.', error);
+    return { cloud, storage, entries, labels, unavailable: true };
+  }
+})().catch(error => {
+  console.warn('Could not open the cake shelf.', error);
+  return { storage: null, entries: [], labels: {}, unavailable: true };
+});
 
 const host=document.querySelector('#scene');
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
@@ -34,7 +45,7 @@ const cakes=[];
 let placementInteraction=null,labelEditor=null;
 const cakePreview=createCakePreview({host,deleteCake:cake=>placementInteraction.deleteCake(cake)});
 const paperLabels=[];
-let shelfStorage, pendingPlacement, noticeTimer;
+let shelfStorage, cloudShelf, pendingPlacement, noticeTimer, shelfWriteRevision = 0;
 const storageNotice = document.querySelector('#shelf-storage-notice');
 
 function showShelfNotice(message) {
@@ -61,7 +72,7 @@ function setTablePosition(cake) {
   return true;
 }
 
-function createCustomCake(presentation, model, slotId) {
+function createCustomCake(presentation, model, slotId, notes) {
   const group = new T.Group();
   group.name = 'Cake from the assembly worktop';
   group.userData.cakeId = presentation.id;
@@ -69,7 +80,7 @@ function createCustomCake(presentation, model, slotId) {
   scene.add(group);
   const cake = {
     id: presentation.id, storageId: presentation.id, label: '蛋糕', presentation,
-    group, slot: null, initialSlotId: slotId, rackScale: .70, homeIndex: 0,
+    group, slot: null, initialSlotId: slotId, rackScale: .70, homeIndex: 0, notes,
   };
   cake.home = () => workbench.homePosition(cake.homeIndex);
   return cake;
@@ -82,15 +93,21 @@ function saveShelfPlacement(cake, slot) {
       if (cake.presentation && !slot) {
         await shelfStorage.remove(cake.storageId);
       } else {
+        const notes = cloudShelf ? (cake.notes ?? collectSliceNotes(cake.group)) : undefined;
         await shelfStorage.save({
-          id: cake.storageId, slotId: slot?.id ?? null, presentation: cake.presentation,
+          id: cake.storageId, slotId: slot?.id ?? null, presentation: cake.presentation, notes,
         });
+        cake.notes = notes;
       }
       return 'saved';
     } catch (error) {
       if (error?.name === 'ConstraintError') {
-        showShelfNotice('这个托盘已经存有蛋糕，请刷新后查看。');
+        showShelfNotice('这个托盘已经存有蛋糕，请选择另一个。');
         return 'occupied';
+      }
+      if (cloudShelf || !shelfStorage) {
+        showShelfNotice('暂时无法保存到展示架，请重试。');
+        return 'rejected';
       }
       showShelfNotice('浏览器暂时无法保存，移动只会保留在当前页面。');
       return 'temporary';
@@ -100,6 +117,7 @@ function saveShelfPlacement(cake, slot) {
 }
 
 function trackShelfWrite(write) {
+  shelfWriteRevision++;
   pendingPlacement = write;
   return write.finally(() => { if (pendingPlacement === write) pendingPlacement = null; });
 }
@@ -110,7 +128,7 @@ function deleteShelfCake(cake) {
       await shelfStorage.save({ id: cake.storageId, slotId: null, deleted: true });
       return true;
     } catch {
-      showShelfNotice('浏览器暂时无法删除这块蛋糕，请再试一次。');
+      showShelfNotice('暂时无法删除这块蛋糕，请再试一次。');
       return false;
     }
   };
@@ -389,7 +407,7 @@ host.addEventListener('wheel',event=>{
 document.querySelector('#retry').onclick=()=>location.reload();
 addEventListener('resize',resize);
 window.addEventListener('keydown',e=>{
-  if(e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement||labelEditor?.isOpen()||cakePreview.isOpen()||!ready)return;
+  if(e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement||labelEditor?.isOpen()||cakePreview.isOpen()||document.querySelector('#cloud-shelf-dialog').open||!ready)return;
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();panTo(state.panTarget+(e.key==='ArrowRight'?1:-1)*RACK_SPACING*.5);}
   if(e.key==='Home'){e.preventDefault();panTo(0);}if(e.key==='End'){e.preventDefault();panTo(maxPan);}
 });
@@ -397,20 +415,29 @@ try{
   await readRack();repeatRacks();
   const [saved, presentation] = await Promise.all([storedShelf, incomingPresentation, placeFinishedCakes()]);
   shelfStorage = saved.storage;
-  const entries = new Map(saved.entries.map(entry => [entry.id, entry]));
+  cloudShelf = saved.cloud;
+  if (saved.unavailable) showShelfNotice('暂时无法读取展示架，请检查网络后再试。');
   const slotsById = new Map(traySlots.map(slot => [slot.id, slot]));
-  const restored = await Promise.all(saved.entries.filter(entry => entry.presentation?.id === entry.id
-    && slotsById.has(entry.slotId)).map(async entry => {
+  const examples = cakes.slice();
+  const entries = new Map(saved.entries.map(entry => [entry.id, entry]));
+
+  const visibleEntries = records => records.filter(entry => !entry.deleted
+    && entry.presentation?.id === entry.id && slotsById.has(entry.slotId));
+
+  function setExampleSlots(records, occupied) {
+    for (const cake of examples) {
+      const slotId = records.has(cake.storageId) ? records.get(cake.storageId).slotId : `0-4-${cake.id}`;
+      cake.initialSlotId = slotsById.has(slotId) && !occupied.has(slotId) ? slotId : null;
+      if (cake.initialSlotId) occupied.add(cake.initialSlotId);
+    }
+  }
+
+  const restored = await Promise.all(visibleEntries(saved.entries).map(async entry => {
     const model = await restoreShelfModel(entry.presentation);
-    return model ? createCustomCake(entry.presentation, model, entry.slotId) : null;
+    return model ? createCustomCake(entry.presentation, model, entry.slotId, entry.notes) : null;
   }));
   const collected = restored.filter(Boolean);
-  const occupied = new Set(collected.map(cake => cake.initialSlotId));
-  for (const cake of cakes) {
-    const slotId = entries.has(cake.storageId) ? entries.get(cake.storageId).slotId : `0-4-${cake.id}`;
-    cake.initialSlotId = slotsById.has(slotId) && !occupied.has(slotId) ? slotId : null;
-    if (cake.initialSlotId) occupied.add(cake.initialSlotId);
-  }
+  setExampleSlots(entries, new Set(collected.map(cake => cake.initialSlotId)));
   cakes.push(...collected);
   placementInteraction=createCakeInteraction({
     host,scene,camera,cakes,slots:traySlots,workbench,render,panTo,getPan:()=>state.panTarget,
@@ -434,8 +461,69 @@ try{
   placementInteraction.sync();
   labelEditor=createLabelEditor({
     host,scene,camera,labels:paperLabels,workbench,render,isDragging:()=>placementInteraction.draggingCake(),
-    hasCollectedCake:placementInteraction.hasCollectedCake,
+    hasCollectedCake:placementInteraction.hasCollectedCake, cloudNotes:saved.labels,
+    saveCloudLabel:cloudShelf ? (slot, note) => trackShelfWrite(cloudShelf.saveLabel(slot, note)) : null,
   });
+  if (cloudShelf) {
+    let syncing = false;
+    let lastSnapshot = saved.unavailable ? '' : JSON.stringify([saved.entries, saved.labels]);
+    const busy = () => placementInteraction.busy() || cakePreview.isOpen() || labelEditor.isOpen();
+    async function syncCloudShelf() {
+      if (document.hidden || syncing || busy()) return;
+      syncing = true;
+      const revision = shelfWriteRevision;
+      const changedLocally = () => revision !== shelfWriteRevision || busy();
+      try {
+        const [rows, labels] = await Promise.all([cloudShelf.read(), cloudShelf.readLabels()]);
+        const snapshot = JSON.stringify([rows, labels]);
+        syncFailed = false;
+        // Reconcile again after any local write, even if the server snapshot is unchanged.
+        if (changedLocally() || (snapshot === lastSnapshot && revision === lastSyncedRevision)) return;
+        const desired = visibleEntries(rows);
+        const known = new Map(cakes.map(cake => [cake.storageId, cake]));
+        const loaded = await Promise.all(desired.filter(entry => !known.has(entry.id)).map(async entry =>
+          [entry.id, await restoreShelfModel(entry.presentation)]));
+        if (changedLocally()) {
+          for (const [, model] of loaded) if (model) freeCakeGeometry(model);
+          return;
+        }
+        const rowById = new Map(rows.map(entry => [entry.id, entry]));
+        const desiredIds = new Set(desired.map(entry => entry.id));
+        for (const cake of cakes.slice()) {
+          if (cake.presentation && !desiredIds.has(cake.storageId)
+              && (cake.slot || rowById.get(cake.storageId)?.deleted)) {
+            placementInteraction.removeModel(cake);
+          }
+        }
+        const models = new Map(loaded);
+        for (const entry of desired) {
+          const cake = known.get(entry.id);
+          if (cake) {
+            cake.initialSlotId = entry.slotId;
+            cake.notes = entry.notes;
+          } else if (models.get(entry.id)) {
+            cakes.push(createCustomCake(entry.presentation, models.get(entry.id), entry.slotId, entry.notes));
+          }
+        }
+        setExampleSlots(rowById, new Set(desired.map(entry => entry.slotId)));
+        placementInteraction.restoreSlots();
+        labelEditor.replaceNotes(labels);
+        render();
+        if (loaded.every(([, model]) => model)) {
+          lastSnapshot = snapshot;
+          lastSyncedRevision = revision;
+        }
+      } catch (error) {
+        if (!syncFailed) showShelfNotice('暂时无法同步云端展示架，恢复连接后将自动重试。');
+        syncFailed = true;
+      } finally {
+        syncing = false;
+      }
+    }
+    let syncFailed = false, lastSyncedRevision = 0;
+    setInterval(syncCloudShelf, 5000);
+    document.addEventListener('visibilitychange', syncCloudShelf);
+  }
   render();
   const loading=document.querySelector('#loading');loading.style.opacity='0';setTimeout(()=>loading.remove(),450);
   window.sceneReady=true;window.sceneVersion='cake-shelf-single-slice-1';

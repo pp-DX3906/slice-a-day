@@ -86,6 +86,7 @@ export function createCakePreview({ host, deleteCake }) {
   function noteFor(slice) {
     const id = slice.userData.shelfSlice.sliceId;
     if (!id) return '';
+    if (active?.notes) return Object.hasOwn(active.notes, id) ? active.notes[id] : '';
     try { return localStorage.getItem('day-by-slice:slice-note:v1:' + id) ?? ''; }
     catch { return ''; }
   }

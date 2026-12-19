@@ -267,3 +267,43 @@
 @keyframes show-cake-preview { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
 @media (max-width: 760px) { #delete-shelf-cake { top: auto; bottom: 4px; transform: none; } }
 @media (prefers-reduced-motion: reduce) { #cake-preview[open], .cake-slice-note { animation: none; } }
+
+.shelf-header-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  align-items: center;
+  gap: 8px 14px;
+}
+#cloud-shelf-toggle {
+  pointer-events: auto;
+  min-height: 30px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+#cloud-shelf-dialog {
+  width: min(360px, calc(100% - 32px));
+  margin: auto;
+  padding: 22px;
+  border: 1px solid #fff8;
+  border-radius: 12px;
+  background: #f8f3e9;
+  color: #485146;
+  font-size: 14px;
+}
+#cloud-shelf-dialog::backdrop { background: #35291e65; backdrop-filter: blur(5px); }
+#cloud-shelf-dialog h2 { margin: 0 0 14px; font-size: 18px; font-weight: 500; }
+#cloud-shelf-dialog p { margin: 10px 0; line-height: 1.6; overflow-wrap: anywhere; }
+#cloud-shelf-dialog p:empty { display: none; }
+#cloud-shelf-dialog label { display: grid; gap: 5px; margin: 12px 0; }
+#cloud-shelf-dialog input {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid #c5c5b6;
+  border-radius: 4px;
+  color: inherit;
+  font: inherit;
+  background: #fffaf5;
+}
+#cloud-shelf-dialog button { margin: 4px 6px 0 0; }

@@ -1,5 +1,11 @@
 import * as T from './shelf-assets-three.module.js';
 
+export function freeCakeGeometry(group) {
+  group.traverse(part => {
+    if (part.userData.shelfSector) part.traverse(mesh => { if (mesh.isMesh) mesh.geometry.dispose(); });
+  });
+}
+
 export function createCakeInteraction({
   host,scene,camera,cakes,slots,workbench,render,panTo,getPan,getViewWidth,ensureAnimation,isReady,
   setTablePosition,saveShelfPlacement,deleteShelfCake,openCakePreview,
@@ -30,12 +36,14 @@ export function createCakeInteraction({
   }
   function place(cake,slot){
     cake.slot=slot;
+    cake.initialSlotId=slot?.id??null;
     if(cake.rackScale)cake.group.scale.setScalar(slot ? cake.rackScale : 1);
     if(slot){cake.group.position.set(slot.x,slot.y+.0007,0);occupants.set(slot.id,cake.id);}
     else cake.group.position.copy(workbench.homePosition(cake.homeIndex));
     cake.group.updateMatrixWorld(true);
   }
   function restoreSlots(){
+    occupants.clear();
     for(const cake of cakes)place(cake,slots.find(slot=>slot.id===cake.initialSlotId)??null);
     publishState();
   }
@@ -76,6 +84,15 @@ export function createCakeInteraction({
     if(!showActions)hoverHint.hidden=true;
   }
 
+  function removeModel(cake) {
+    if (cake.slot) occupants.delete(cake.slot.id);
+    cakes.splice(cakes.indexOf(cake),1);
+    tableHints.get(cake)?.remove();
+    tableHints.delete(cake);
+    scene.remove(cake.group);
+    freeCakeGeometry(cake.group);
+  }
+
   async function deleteCake(cake){
     if(!cake?.presentation||!cake.slot||pendingCake)return false;
     pendingCake=cake;
@@ -83,12 +100,7 @@ export function createCakeInteraction({
     const removed=await deleteShelfCake(cake);
     pendingCake=null;
     if(removed){
-      occupants.delete(cake.slot.id);
-      cakes.splice(cakes.indexOf(cake),1);
-      scene.remove(cake.group);
-      cake.group.traverse(part=>{
-        if(part.userData.shelfSector)part.traverse(mesh=>{if(mesh.isMesh)mesh.geometry.dispose();});
-      });
+      removeModel(cake);
       publishState();status.textContent='已删除这块蛋糕，托盘可以重新使用。';
     }
     render();
@@ -164,8 +176,8 @@ export function createCakeInteraction({
         pendingCake=cake;
         const saved=await saveShelfPlacement(cake,destination);
         pendingCake=null;
-        if(saved==='occupied'){
-          place(cake,cake.slot);status.textContent='这个托盘已经存有蛋糕，已返回原位。';render();return;
+        if(saved==='occupied'||saved==='rejected'){
+          place(cake,cake.slot);status.textContent=saved==='occupied'?'这个托盘已经存有蛋糕，已返回原位。':'移动未保存，已返回原位。';render();return;
         }
         if(cake.slot)occupants.delete(cake.slot.id);
         place(cake,destination);publishState();
@@ -225,7 +237,7 @@ export function createCakeInteraction({
   });
   restoreSlots();
   return {
-    sync,edgeVelocity,publishState,updateActions,deleteCake,draggingCake:()=>action?.kind==='cake'||!!pendingCake,
+    sync,edgeVelocity,publishState,updateActions,deleteCake,restoreSlots,removeModel,busy:()=>!!action||!!pendingCake,draggingCake:()=>action?.kind==='cake'||!!pendingCake,
     hasCollectedCake:slotId=>cakes.some(cake=>cake.presentation&&cake.slot?.id===slotId),
   };
 }
