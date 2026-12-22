@@ -925,9 +925,9 @@ await Promise.all(placements.map(async([name,x,z,width,rot,y])=>{const model=awa
    position:sourcePosition.clone().sub(cakeAnchor).divideScalar(roomScale).add(new T.Vector3(0,cakeBase,0))
   };
  }
- function render(overview,transition,workingCamera,cakeBase,output=null){
+ function render(overview,transition,workingCamera,cakeBase,output=null,parallax=null){
   const bridge=smooth(transition,0,1);
-  const {width,height}=originalPose(overview);
+  const {width,height,elevation}=originalPose(overview);
   if(transition>0){
    camera.position.copy(workingCamera.position);
    camera.position.y-=cakeBase;
@@ -936,7 +936,12 @@ await Promise.all(placements.map(async([name,x,z,width,rot,y])=>{const model=awa
    camera.left=workingCamera.left*roomScale;camera.right=workingCamera.right*roomScale;
    camera.top=workingCamera.top*roomScale;camera.bottom=workingCamera.bottom*roomScale;
   }else{
-   camera.position.copy(sourcePosition);
+   if(parallax){
+    const azimuth=parallax.x*.055;
+    const pitch=elevation+parallax.y*.027;
+    camera.position.set(target.x+24*Math.sin(azimuth)*Math.cos(pitch),
+      target.y+24*Math.sin(pitch),target.z+24*Math.cos(azimuth)*Math.cos(pitch));
+   }else camera.position.copy(sourcePosition);
    camera.lookAt(target);
    camera.left=-width/2;camera.right=width/2;
    camera.top=height/2;camera.bottom=-height/2;
@@ -1299,7 +1304,28 @@ function advanceProgress(dt){
  if((original-progress>0)===(next>original)){next=original;progressVelocity=0;}
  progress=clamp(next,-2,2);if(Math.abs(progress-requested)<.00015&&Math.abs(progressVelocity)<.002){progress=requested;progressVelocity=0;}
 }
-function render(time){const dt=Math.min(.05,Math.max(0,(time-lastTime)/1000))||1/60;lastTime=time;if(cutHandoff){renderCutHandoff(time);return;}const before=progress;advanceProgress(dt);const animating=replacementRecord?.isAnimating()||false;if(!needsFrame&&progress===before&&!animating){skippedFrames++;return;}if(lastGeometryAngle!==angle)buildCut();replacementRecord?.update(dt,reduced);updateCamera();renderJourney();renderedFrames++;needsFrame=false;}
+const homePointer=new T.Vector2(),homeParallax=new T.Vector2();
+function clearHomePointer(){homePointer.set(0,0);}
+addEventListener('pointermove',event=>{
+ if(reduced||event.pointerType!=='mouse'||progress>=-1)return;
+ homePointer.set(clamp(event.clientX/view.width*2-1,-1,1),clamp(1-event.clientY/view.height*2,-1,1));
+},{passive:true});
+document.documentElement.addEventListener('pointerleave',clearHomePointer);
+addEventListener('blur',clearHomePointer);
+function advanceHomeParallax(dt){
+ if(progress>=-1)clearHomePointer();
+ const strength=1-smooth(progress,-1.72,-1.05);
+ const x=homePointer.x*strength,y=homePointer.y*strength;
+ if(Math.abs(homeParallax.x-x)+Math.abs(homeParallax.y-y)<.0005){
+  if(homeParallax.x===x&&homeParallax.y===y)return false;
+  homeParallax.set(x,y);
+ }else{
+  const blend=1-Math.exp(-dt*9);
+  homeParallax.set(lerp(homeParallax.x,x,blend),lerp(homeParallax.y,y,blend));
+ }
+ return true;
+}
+function render(time){const dt=Math.min(.05,Math.max(0,(time-lastTime)/1000))||1/60;lastTime=time;if(cutHandoff){renderCutHandoff(time);return;}const before=progress;advanceProgress(dt);const homeMoving=advanceHomeParallax(dt);const animating=replacementRecord?.isAnimating()||false;if(!needsFrame&&progress===before&&!animating&&!homeMoving){skippedFrames++;return;}if(lastGeometryAngle!==angle)buildCut();replacementRecord?.update(dt,reduced);updateCamera();renderJourney();renderedFrames++;needsFrame=false;}
 function createTransitionPass(){
  const homeFrame=new T.WebGLRenderTarget(1,1,{depthBuffer:false});
  const atelierFrame=new T.WebGLRenderTarget(1,1,{depthBuffer:false});
@@ -1333,7 +1359,7 @@ function renderJourney(){
  const bridge=transitionBlend(),overview=clamp(progress+2,0,1);
  const mix=smooth(bridge,.10,.96);
  if(mix<=0){
-  homepage.render(overview,bridge,camera,cakeBase);
+  homepage.render(overview,bridge,camera,cakeBase,null,homeParallax);
  }else if(mix>=1){
   painter.render(scene,camera);
  }else{

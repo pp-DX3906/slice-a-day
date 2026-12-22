@@ -3,12 +3,12 @@ import { GLTFLoader } from './shelf-assets-GLTFLoader.js';
 import { CAKE_HOME_X, createWorkbench } from './shelf-workbench.js?v=shelf-storage-1';
 import { createCakeInteraction, freeCakeGeometry } from './shelf-cake-interaction.js?v=cloud-shelf-1';
 import { createLabelEditor } from './shelf-label-editor.js?v=cloud-shelf-1';
-import { createCakePreview } from './shelf-cake-preview.js?v=cloud-shelf-1';
+import { createCakePreview } from './shelf-cake-preview.js?v=napkin-1';
 import { sliceSectors } from './shelf-arrival-cake-composition.js?v=shelf-examples-1';
 
-import { receiveCakePresentation, createShelfCakeLoader, slideCakeOntoCounter } from './shelf-shelf-arrival.js?v=shelf-slice-notes-1';
+import { receiveCakePresentation, createShelfCakeLoader, slideCakeOntoCounter } from './shelf-shelf-arrival.js?v=napkin-1';
 import { openShelfStorage } from './shelf-shelf-storage.js';
-import { openCloudShelf, collectSliceNotes } from './shelf-cloud-shelf.js?v=cloud-shelf-1';
+import { openCloudShelf, collectSliceNotes, sliceNoteKey, localSliceNoteKey } from './shelf-cloud-shelf.js?v=napkin-1';
 
 if (location.hash.startsWith('#cake-v1=')) document.documentElement.classList.add('cake-arrival');
 const incomingPresentation = receiveCakePresentation();
@@ -43,7 +43,9 @@ let maxPan=0,viewWidth=4.8,animationFrame=0,previousFrame=0;
 let ready=false;
 const cakes=[];
 let placementInteraction=null,labelEditor=null;
-const cakePreview=createCakePreview({host,deleteCake:cake=>placementInteraction.deleteCake(cake)});
+const cakePreview=createCakePreview({
+  host,deleteCake:cake=>placementInteraction.deleteCake(cake),readNote:readCakeNote,saveNote:saveCakeNote,
+});
 const paperLabels=[];
 let shelfStorage, cloudShelf, pendingPlacement, noticeTimer, shelfWriteRevision = 0;
 const storageNotice = document.querySelector('#shelf-storage-notice');
@@ -86,6 +88,26 @@ function createCustomCake(presentation, model, slotId, notes) {
   return cake;
 }
 
+function readCakeNote(cake, slice) {
+  const key = sliceNoteKey(slice);
+  if (cake.notes) return Object.hasOwn(cake.notes, key) ? cake.notes[key] : '';
+  if (cloudShelf && !cake.presentation) return '';
+  try { return localStorage.getItem(localSliceNoteKey(cake, slice)) ?? ''; }
+  catch { return ''; }
+}
+
+async function saveCakeNote(cake, slice, text) {
+  if (cloudShelf && (cake.slot || cake.notes)) {
+    const key = sliceNoteKey(slice);
+    await trackShelfWrite(cloudShelf.saveSliceNote(cake.storageId, key, text, cake.presentation ? null : cake.slot?.id));
+    cake.notes = { ...cake.notes, [key]: text };
+  } else {
+    const key = localSliceNoteKey(cake, slice);
+    if (text) localStorage.setItem(key, text);
+    else localStorage.removeItem(key);
+  }
+}
+
 function saveShelfPlacement(cake, slot) {
   const store = async () => {
     try {
@@ -93,7 +115,7 @@ function saveShelfPlacement(cake, slot) {
       if (cake.presentation && !slot) {
         await shelfStorage.remove(cake.storageId);
       } else {
-        const notes = cloudShelf ? (cake.notes ?? collectSliceNotes(cake.group)) : undefined;
+        const notes = cloudShelf ? (cake.notes ?? collectSliceNotes(cake)) : undefined;
         await shelfStorage.save({
           id: cake.storageId, slotId: slot?.id ?? null, presentation: cake.presentation, notes,
         });
@@ -427,6 +449,7 @@ try{
   function setExampleSlots(records, occupied) {
     for (const cake of examples) {
       const slotId = records.has(cake.storageId) ? records.get(cake.storageId).slotId : `0-4-${cake.id}`;
+      cake.notes = records.get(cake.storageId)?.notes;
       cake.initialSlotId = slotsById.has(slotId) && !occupied.has(slotId) ? slotId : null;
       if (cake.initialSlotId) occupied.add(cake.initialSlotId);
     }

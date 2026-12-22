@@ -52,7 +52,7 @@ function createCloudStorage(client, userId) {
         user_id: userId, cake_id: entry.id, slot_id: entry.slotId,
         presentation: entry.presentation ?? null, notes: entry.notes ?? {}, deleted: !!entry.deleted,
       };
-      if (entry.deleted || entry.id.startsWith('example:')) {
+      if (entry.deleted) {
         await checked(client.from(CAKES).upsert(model, { onConflict: 'user_id,cake_id' }));
         return;
       }
@@ -69,20 +69,35 @@ function createCloudStorage(client, userId) {
         .eq('user_id', userId).eq('cake_id', id).eq('deleted', false).select('cake_id'));
       if (!moved.length) throw new Error('Cake was removed from the shared shelf');
     },
+    async saveSliceNote(cakeId, key, text, exampleSlot) {
+      const saved = await checked(client.rpc('save_day_by_slice_note', {
+        cake_key: cakeId, slice_key: key, note_text: text, example_slot: exampleSlot ?? null,
+      }));
+      if (!saved) throw new Error('Cake was removed from the shared shelf');
+    },
     saveLabel: (slotId, note) => checked(client.from(LABELS).upsert({
       user_id: userId, slot_id: slotId, note,
     }, { onConflict: 'user_id,slot_id' })),
   };
 }
 
-export function collectSliceNotes(cakeModel) {
+export function sliceNoteKey(slice) {
+  const { sliceId, index } = slice.userData.shelfSlice;
+  return sliceId ?? 'sector:' + index;
+}
+
+export function localSliceNoteKey(cake, slice) {
+  const { sliceId } = slice.userData.shelfSlice;
+  return sliceId ? SLICE_NOTE_PREFIX + sliceId : 'day-by-slice:shelf-note:v1:' + cake.storageId + ':' + sliceNoteKey(slice);
+}
+
+export function collectSliceNotes(cake) {
   const notes = Object.create(null);
-  cakeModel.traverse(part => {
-    const id = part.userData.shelfSlice?.sliceId;
-    if (!id) return;
+  cake.group.traverse(part => {
+    if (!part.userData.shelfSlice) return;
     try {
-      const note = localStorage.getItem(SLICE_NOTE_PREFIX + id);
-      if (note) notes[id] = note;
+      const note = localStorage.getItem(localSliceNoteKey(cake, part));
+      if (note) notes[sliceNoteKey(part)] = note;
     } catch {}
   });
   return notes;

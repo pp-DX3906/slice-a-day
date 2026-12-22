@@ -166,7 +166,8 @@
   backdrop-filter: blur(8px);
 }
 #cake-preview[open] { animation: show-cake-preview .24s ease-out both; }
-.cake-preview-stage { position: relative; height: min(58dvh, 480px); }
+.cake-preview-stage { position: relative; isolation: isolate; height: min(58dvh, 480px); }
+.cake-preview-stage canvas { position: relative; z-index: 1; }
 .cake-preview-stage canvas.over-slice { cursor: pointer; }
 .cake-slice-hint { position: absolute; z-index: 2; }
 @font-face {
@@ -178,30 +179,55 @@
 }
 .cake-slice-note {
   position: absolute;
-  z-index: 1;
-  top: 50%;
-  right: 4px;
+  z-index: 0;
+  top: var(--folded-y, 70%);
+  left: var(--folded-x, 65%);
+  width: var(--paper-width, 180px);
   aspect-ratio: 1;
-  transform: translateY(-50%);
+  transform: translate(-50%, -50%) rotate(-14deg) skewX(13deg) scale(.60, .26);
   background: #f2efe9 url("./shelf-assets-slice-napkin-photo.jpg") center / 117% 123% no-repeat;
-  box-shadow: 0 7px 23px #352a2544;
-  animation: reveal-slice-note .21s ease-out both;
+  box-shadow: 0 4px 12px #352a2555;
+  pointer-events: none;
+  transition: left .38s cubic-bezier(.23,.8,.32,1), top .38s cubic-bezier(.23,.8,.32,1),
+              transform .42s cubic-bezier(.23,.8,.32,1), box-shadow .38s ease;
 }
-.cake-slice-note[data-side="left"] { right: auto; left: 4px; }
+#cake-preview[data-slice-selected] .cake-slice-note {
+  z-index: 2;
+  top: 50%;
+  left: calc(100% - var(--paper-width) / 2 - 4px);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 7px 23px #352a2544;
+  pointer-events: auto;
+}
 .cake-slice-note-text {
   position: absolute;
-  inset: 15% 14%;
+  inset: 12% 12% 16%;
+  width: 76%;
+  height: 72%;
+  box-sizing: border-box;
   margin: 0;
+  padding: 0;
+  resize: none;
+  border: 0;
+  background: transparent;
   overflow: auto;
   overscroll-behavior: contain;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: text;
   color: #4c493f;
   font: 400 clamp(12px, 1.28vw, 17px)/1.6 "Napkin Chinese", "Kaiti SC", STKaiti, KaiTi, "Songti SC", serif;
 }
-.cake-slice-note.is-blank .cake-slice-note-text { display: grid; place-items: center; color: #716c61; text-align: center; }
-@keyframes reveal-slice-note { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: none; } }
+.cake-slice-note-text::placeholder { color: #716c61; }
+.cake-slice-note-text:focus-visible { outline: 1px solid #716c6155; outline-offset: 4px; }
+.cake-slice-note-status {
+  position: absolute;
+  bottom: 5%;
+  inset-inline: 8%;
+  color: #716c61;
+  font: 11px/1.1 "PingFang SC", sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
 .cake-preview-rotate,
 .cake-preview-close {
   display: grid;
@@ -266,7 +292,7 @@
 }
 @keyframes show-cake-preview { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
 @media (max-width: 760px) { #delete-shelf-cake { top: auto; bottom: 4px; transform: none; } }
-@media (prefers-reduced-motion: reduce) { #cake-preview[open], .cake-slice-note { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #cake-preview[open], .cake-slice-note { animation: none; transition: none; } }
 
 #cloud-shelf-toggle {
   position: absolute;

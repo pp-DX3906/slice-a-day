@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#e7d3bc">
   <meta name="description" content="Day by Slice 蛋糕陈列场景：手工瓷砖、灰绿水泥地与木托盘金属架。">
   <title>Day by Slice · 蛋糕陈列室</title>
-  <link rel="stylesheet" href="./shelf-style.css?v=cloud-shelf-2">
+  <link rel="stylesheet" href="./shelf-style.css?v=napkin-1">
   <link rel="stylesheet" href="./cake-bgm.css?v=1">
   <script defer src="./cake-bgm.js?v=1"></script>
 </head>
@@ -19,8 +19,9 @@
   <dialog id="cake-preview" aria-label="凑近看蛋糕">
     <div class="cake-preview-stage">
       <span class="shelf-hover-hint cake-slice-hint" aria-hidden="true" hidden>查看细节</span>
-      <aside class="cake-slice-note" aria-label="切片记录" hidden>
-        <p class="cake-slice-note-text"></p>
+      <aside class="cake-slice-note" aria-label="切片记录">
+        <textarea class="cake-slice-note-text" aria-label="编辑切片记录" maxlength="4000" placeholder="点击写下这片的记录" spellcheck="false" hidden></textarea>
+        <output class="cake-slice-note-status" aria-live="polite"></output>
       </aside>
     </div>
     <button class="cake-preview-rotate" type="button" aria-label="左右拖动或按方向键旋转蛋糕"><span aria-hidden="true">⟷</span></button>
@@ -53,6 +54,6 @@
   <p id="shelf-storage-notice" role="status" hidden></p>
   <div id="loading" role="status"><span class="loading-mark">DAY BY SLICE</span><span>正在布置陈列室…</span></div>
   <div id="error" role="alert" hidden><p>场景暂时未能加载。</p><span id="error-detail"></span><button id="retry">重新加载</button></div>
-  <script type="module" src="./shelf-app.js?v=cloud-shelf-1"></script>
+  <script type="module" src="./shelf-app.js?v=napkin-1"></script>
 </body>
 </html>

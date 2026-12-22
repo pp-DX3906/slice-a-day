@@ -1,11 +1,12 @@
 import * as T from './shelf-assets-three.module.js';
 
-export function createCakePreview({ host, deleteCake }) {
+export function createCakePreview({ host, deleteCake, readNote, saveNote }) {
   const dialog = document.querySelector('#cake-preview');
   const stage = dialog.querySelector('.cake-preview-stage');
   const sliceHint = stage.querySelector('.cake-slice-hint');
   const sliceNote = stage.querySelector('.cake-slice-note');
-  const noteText = sliceNote.querySelector('p');
+  const noteText = sliceNote.querySelector('textarea');
+  const noteStatus = sliceNote.querySelector('output');
   const rotate = dialog.querySelector('.cake-preview-rotate');
   const remove = dialog.querySelector('#delete-shelf-cake');
   const close = dialog.querySelector('.cake-preview-close');
@@ -15,6 +16,7 @@ export function createCakePreview({ host, deleteCake }) {
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 15);
   const ray = new T.Raycaster();
   const mouse = new T.Vector2();
+  const napkinAnchor = new T.Vector3();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const elevation = T.MathUtils.degToRad(24);
   camera.position.set(0, Math.sin(elevation) * 4, Math.cos(elevation) * 4);
@@ -27,7 +29,7 @@ export function createCakePreview({ host, deleteCake }) {
   scene.add(sun, fill);
 
   let renderer, active, size, pointer, frame = 0;
-  let pressedBackdrop = false;
+  let pressedBackdrop = false, savedText = '', pendingNote = null;
   let slices = [], selectedSlice = null, motion = null;
 
   function draw(now) {
@@ -65,10 +67,13 @@ export function createCakePreview({ host, deleteCake }) {
     camera.left = -camera.right;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
-    const offset = paperSpace / 2 * (sliceNote.dataset.side === 'left' ? 1 : -1);
+    const offset = -paperSpace / 2;
     turntable.position.x = offset * (camera.right - camera.left) / width;
     rotate.style.setProperty('--cake-detail-offset', offset + 'px');
-    sliceNote.style.width = paperWidth + 'px';
+    sliceNote.style.setProperty('--paper-width', paperWidth + 'px');
+    napkinAnchor.set(turntable.position.x + size.x * .22, -size.y / 2, size.z * .32).project(camera);
+    sliceNote.style.setProperty('--folded-x', (napkinAnchor.x + 1) * width / 2 + 'px');
+    sliceNote.style.setProperty('--folded-y', (1 - napkinAnchor.y) * height / 2 + 'px');
     scheduleDraw();
   }
 
@@ -83,16 +88,33 @@ export function createCakePreview({ host, deleteCake }) {
     return hit ?? null;
   }
 
-  function noteFor(slice) {
-    const id = slice.userData.shelfSlice.sliceId;
-    if (!id) return '';
-    if (active?.notes) return Object.hasOwn(active.notes, id) ? active.notes[id] : '';
-    try { return localStorage.getItem('day-by-slice:slice-note:v1:' + id) ?? ''; }
-    catch { return ''; }
+  function saveCurrentNote() {
+    if (pendingNote) return pendingNote;
+    if (!selectedSlice || noteText.value === savedText) return Promise.resolve(true);
+    const text = noteText.value.trim() ? noteText.value : '';
+    const save = async () => {
+      noteText.readOnly = true;
+      noteStatus.textContent = '正在保存…';
+      try {
+        await saveNote(active, selectedSlice, text);
+        noteText.value = savedText = text;
+        noteStatus.textContent = '已保存';
+        return true;
+      } catch {
+        noteStatus.textContent = '未保存，点击纸巾后再试。';
+        return false;
+      } finally {
+        noteText.readOnly = false;
+        pendingNote = null;
+      }
+    };
+    pendingNote = save();
+    return pendingNote;
   }
 
-  function selectSlice(slice, clientX) {
+  async function selectSlice(slice) {
     if (!slice && !selectedSlice) return;
+    if (!await saveCurrentNote()) return;
     selectedSlice = selectedSlice === slice ? null : slice;
     if (slices.length > 1) {
       const moves = slices.map(piece => {
@@ -110,14 +132,11 @@ export function createCakePreview({ host, deleteCake }) {
     }
 
     dialog.toggleAttribute('data-slice-selected', !!selectedSlice);
-    sliceNote.hidden = !selectedSlice;
     sliceHint.hidden = true;
+    noteText.hidden = !selectedSlice;
+    noteStatus.textContent = '';
     if (selectedSlice) {
-      const bounds = stage.getBoundingClientRect();
-      sliceNote.dataset.side = clientX < bounds.left + bounds.width / 2 ? 'left' : 'right';
-      const text = noteFor(selectedSlice);
-      sliceNote.classList.toggle('is-blank', !text.trim());
-      noteText.textContent = text.trim() ? text : '这片还没有记录';
+      noteText.value = savedText = readNote(active, selectedSlice);
       noteText.scrollTop = 0;
     }
     resize();
@@ -174,7 +193,7 @@ export function createCakePreview({ host, deleteCake }) {
   });
   stage.addEventListener('pointerleave', () => { sliceHint.hidden = true; });
   stage.addEventListener('click', event => {
-    if (event.target === renderer.domElement) selectSlice(hitSlice(event), event.clientX);
+    if (event.target === renderer.domElement) selectSlice(hitSlice(event));
   });
 
   rotate.addEventListener('pointerdown', event => {
@@ -196,10 +215,19 @@ export function createCakePreview({ host, deleteCake }) {
     spin(event.key === 'ArrowLeft' ? -.16 : .16);
   });
 
-  close.addEventListener('click', () => dialog.close());
+  noteText.addEventListener('input', () => { noteStatus.textContent = '编辑后自动保存'; });
+  noteText.addEventListener('blur', saveCurrentNote);
+  async function closePreview() {
+    if (await saveCurrentNote()) dialog.close();
+  }
+  close.addEventListener('click', closePreview);
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    closePreview();
+  });
   dialog.addEventListener('pointerdown', event => { pressedBackdrop = event.target === dialog; });
   dialog.addEventListener('click', event => {
-    if (pressedBackdrop && event.target === dialog) dialog.close();
+    if (pressedBackdrop && event.target === dialog) closePreview();
     pressedBackdrop = false;
   });
   function reset() {
@@ -211,8 +239,9 @@ export function createCakePreview({ host, deleteCake }) {
     selectedSlice = null;
     motion = null;
     slices = [];
-    sliceHint.hidden = sliceNote.hidden = true;
-    noteText.textContent = '';
+    sliceHint.hidden = noteText.hidden = true;
+    noteText.value = savedText = '';
+    noteStatus.textContent = '';
     dialog.removeAttribute('data-slice-selected');
     turntable.clear();
     renderer.renderLists.dispose();
@@ -223,6 +252,7 @@ export function createCakePreview({ host, deleteCake }) {
     host.focus({ preventScroll: true });
   });
   remove.addEventListener('click', async () => {
+    if (!await saveCurrentNote()) return;
     const cake = active;
     remove.disabled = true;
     const removed = await deleteCake(cake);

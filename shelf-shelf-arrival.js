@@ -122,7 +122,7 @@ async function buildShelfCake(T, presentation, { loadPlate, loadCake, loadDecora
     sector.userData.shelfSector = true;
     const slice = new T.Group();
     slice.name = flavor;
-    slice.userData.shelfSlice = { middle: (start + end) / 2, sliceId: sliceId ?? storedIds[i] };
+    slice.userData.shelfSlice = { middle: (start + end) / 2, sliceId: sliceId ?? storedIds[i], index: i };
     slice.add(sector);
     cake.add(slice);
     return slice;
