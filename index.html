@@ -937,8 +937,8 @@ await Promise.all(placements.map(async([name,x,z,width,rot,y])=>{const model=awa
    camera.top=workingCamera.top*roomScale;camera.bottom=workingCamera.bottom*roomScale;
   }else{
    if(parallax){
-    const azimuth=parallax.x*.055;
-    const pitch=elevation+parallax.y*.027;
+    const azimuth=parallax.x*.014;
+    const pitch=elevation+parallax.y*.007;
     camera.position.set(target.x+24*Math.sin(azimuth)*Math.cos(pitch),
       target.y+24*Math.sin(pitch),target.z+24*Math.cos(azimuth)*Math.cos(pitch));
    }else camera.position.copy(sourcePosition);
