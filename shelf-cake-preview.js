@@ -66,12 +66,13 @@ export function createCakePreview({ host, deleteCake, readNote, saveNote }) {
     camera.right = camera.top * aspect;
     camera.left = -camera.right;
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
     renderer.setSize(width, height, false);
     const offset = -paperSpace / 2;
     turntable.position.x = offset * (camera.right - camera.left) / width;
     rotate.style.setProperty('--cake-detail-offset', offset + 'px');
     sliceNote.style.setProperty('--paper-width', paperWidth + 'px');
-    napkinAnchor.set(turntable.position.x + size.x * .22, -size.y / 2, size.z * .32).project(camera);
+    napkinAnchor.set(turntable.position.x + size.x * .30, -size.y / 2, size.z * .37).project(camera);
     sliceNote.style.setProperty('--folded-x', (napkinAnchor.x + 1) * width / 2 + 'px');
     sliceNote.style.setProperty('--folded-y', (1 - napkinAnchor.y) * height / 2 + 'px');
     scheduleDraw();
