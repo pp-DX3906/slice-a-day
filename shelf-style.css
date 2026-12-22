@@ -184,13 +184,23 @@
   left: var(--folded-x, 65%);
   width: var(--paper-width, 180px);
   aspect-ratio: 1;
-  transform: translate(-50%, -50%) rotate(-14deg) skewX(13deg) scale(.60, .26);
-  background: #f2efe9 url("./shelf-assets-slice-napkin-photo.jpg") center / 117% 123% no-repeat;
+  transform: translate(-50%, -50%) var(--folded-plane, scale(.75, .38));
+  background: #f1e5ce;
   box-shadow: 0 4px 12px #352a2555;
   pointer-events: none;
   transition: left .38s cubic-bezier(.23,.8,.32,1), top .38s cubic-bezier(.23,.8,.32,1),
               transform .42s cubic-bezier(.23,.8,.32,1), box-shadow .38s ease;
 }
+.cake-slice-note::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #f2efe9 url("./shelf-assets-slice-napkin-photo.jpg") center / 117% 123% no-repeat;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease;
+}
+#cake-preview[data-slice-selected] .cake-slice-note::before { opacity: 1; }
 #cake-preview[data-slice-selected] .cake-slice-note {
   z-index: 2;
   top: 50%;
@@ -292,7 +302,7 @@
 }
 @keyframes show-cake-preview { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
 @media (max-width: 760px) { #delete-shelf-cake { top: auto; bottom: 4px; transform: none; } }
-@media (prefers-reduced-motion: reduce) { #cake-preview[open], .cake-slice-note { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { #cake-preview[open], .cake-slice-note, .cake-slice-note::before { animation: none; transition: none; } }
 
 #cloud-shelf-toggle {
   position: absolute;

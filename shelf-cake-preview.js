@@ -17,6 +17,9 @@ export function createCakePreview({ host, deleteCake, readNote, saveNote }) {
   const ray = new T.Raycaster();
   const mouse = new T.Vector2();
   const napkinAnchor = new T.Vector3();
+  const napkinRight = new T.Vector3();
+  const napkinFront = new T.Vector3();
+  const napkinYaw = .30;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const elevation = T.MathUtils.degToRad(24);
   camera.position.set(0, Math.sin(elevation) * 4, Math.cos(elevation) * 4);
@@ -59,7 +62,7 @@ export function createCakePreview({ host, deleteCake, readNote, saveNote }) {
     const paperSpace = selectedSlice ? paperWidth + 30 : 0;
     const cakeArea = (width - paperSpace) / height;
     const diameter = Math.max(size.x, size.z);
-    const clearance = selectedSlice && slices.length > 1 ? 1.19 : 1;
+    const clearance = selectedSlice ? (slices.length > 1 ? 1.19 : 1) : 1.32;
     const viewHeight = 1.12 * Math.max(diameter * clearance / cakeArea, size.y + diameter * Math.sin(elevation));
     camera.top = viewHeight / 2;
     camera.bottom = -camera.top;
@@ -72,9 +75,19 @@ export function createCakePreview({ host, deleteCake, readNote, saveNote }) {
     turntable.position.x = offset * (camera.right - camera.left) / width;
     rotate.style.setProperty('--cake-detail-offset', offset + 'px');
     sliceNote.style.setProperty('--paper-width', paperWidth + 'px');
-    napkinAnchor.set(turntable.position.x + size.x * .30, -size.y / 2, size.z * .37).project(camera);
+    // Project the paper's horizontal plane through the same camera as the plate.
+    const yawX = Math.cos(napkinYaw), yawZ = Math.sin(napkinYaw);
+    const shortEdge = diameter * .38, longEdge = diameter * 1.04;
+    napkinAnchor.set(turntable.position.x + diameter * .34, -size.y / 2 - .004, diameter * .09);
+    napkinRight.set(napkinAnchor.x + yawX * shortEdge, napkinAnchor.y, napkinAnchor.z + yawZ * shortEdge).project(camera);
+    napkinFront.set(napkinAnchor.x - yawZ * longEdge, napkinAnchor.y, napkinAnchor.z + yawX * longEdge).project(camera);
+    napkinAnchor.project(camera);
+    const scaleX = width / (2 * paperWidth), scaleY = -height / (2 * paperWidth);
+    const a = (napkinRight.x - napkinAnchor.x) * scaleX, b = (napkinRight.y - napkinAnchor.y) * scaleY;
+    const c = (napkinFront.x - napkinAnchor.x) * scaleX, d = (napkinFront.y - napkinAnchor.y) * scaleY;
     sliceNote.style.setProperty('--folded-x', (napkinAnchor.x + 1) * width / 2 + 'px');
     sliceNote.style.setProperty('--folded-y', (1 - napkinAnchor.y) * height / 2 + 'px');
+    sliceNote.style.setProperty('--folded-plane', `matrix(${a}, ${b}, ${c}, ${d}, 0, 0)`);
     scheduleDraw();
   }
 
