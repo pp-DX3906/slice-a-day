@@ -3,7 +3,7 @@ import { GLTFLoader } from './shelf-assets-GLTFLoader.js';
 import { CAKE_HOME_X, createWorkbench } from './shelf-workbench.js?v=shelf-storage-1';
 import { createCakeInteraction, freeCakeGeometry } from './shelf-cake-interaction.js?v=cloud-shelf-1';
 import { createLabelEditor } from './shelf-label-editor.js?v=cloud-shelf-1';
-import { createCakePreview } from './shelf-cake-preview.js?v=napkin-3';
+import { createCakePreview } from './shelf-cake-preview.js?v=napkin-4';
 import { sliceSectors } from './shelf-arrival-cake-composition.js?v=shelf-examples-1';
 
 import { receiveCakePresentation, createShelfCakeLoader, slideCakeOntoCounter } from './shelf-shelf-arrival.js?v=napkin-1';

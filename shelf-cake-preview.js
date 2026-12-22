@@ -75,10 +75,10 @@ export function createCakePreview({ host, deleteCake, readNote, saveNote }) {
     turntable.position.x = offset * (camera.right - camera.left) / width;
     rotate.style.setProperty('--cake-detail-offset', offset + 'px');
     sliceNote.style.setProperty('--paper-width', paperWidth + 'px');
-    // Project the paper's horizontal plane through the same camera as the plate.
+    // Use the plate's plane for the paper and add slight foreshortening.
     const yawX = Math.cos(napkinYaw), yawZ = Math.sin(napkinYaw);
-    const shortEdge = diameter * .38, longEdge = diameter * 1.04;
-    napkinAnchor.set(turntable.position.x + diameter * .34, -size.y / 2 - .004, diameter * .09);
+    const shortEdge = diameter * .33, longEdge = diameter * .76;
+    napkinAnchor.set(turntable.position.x + diameter * .31, -size.y / 2 - .004, diameter * .025);
     napkinRight.set(napkinAnchor.x + yawX * shortEdge, napkinAnchor.y, napkinAnchor.z + yawZ * shortEdge).project(camera);
     napkinFront.set(napkinAnchor.x - yawZ * longEdge, napkinAnchor.y, napkinAnchor.z + yawX * longEdge).project(camera);
     napkinAnchor.project(camera);
@@ -87,7 +87,9 @@ export function createCakePreview({ host, deleteCake, readNote, saveNote }) {
     const c = (napkinFront.x - napkinAnchor.x) * scaleX, d = (napkinFront.y - napkinAnchor.y) * scaleY;
     sliceNote.style.setProperty('--folded-x', (napkinAnchor.x + 1) * width / 2 + 'px');
     sliceNote.style.setProperty('--folded-y', (1 - napkinAnchor.y) * height / 2 + 'px');
-    sliceNote.style.setProperty('--folded-plane', `matrix(${a}, ${b}, ${c}, ${d}, 0, 0)`);
+    const nearEdgePerspective = -.12 / paperWidth;
+    sliceNote.style.setProperty('--folded-plane',
+      `matrix3d(${a}, ${b}, 0, 0, ${c}, ${d}, 0, ${nearEdgePerspective}, 0, 0, 1, 0, 0, 0, 0, 1)`);
     scheduleDraw();
   }
 
