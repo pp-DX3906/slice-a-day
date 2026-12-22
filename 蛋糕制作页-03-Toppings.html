@@ -59,7 +59,9 @@ body[data-dragging=true] #finish-slice{pointer-events:none}
 }
 </style><script>
 if(new URLSearchParams(location.search).get('from')==='cut')document.documentElement.classList.add('cut-arrival');
-</script></head><body><main id="scene" aria-label="蛋糕制作桌面，左侧蛋糕置于白色瓷盘，右侧木质案板每次展示当前蛋糕口味对应的一个装饰模型，滚动切换同类模型，案板下铺米白蓝灰条纹桌布，桌布向后方展开并堆叠褶皱，前方以不规则斜向边缘垂落，背景有柠檬果盘、牛奶、立式小案板、搅拌棒和草莓碗"><h1 class="sr">为日常添一点装饰</h1></main><header><div class="step"><i>02</i>装点日常</div></header><a class="top-action" id="reselect-flavor" href="./index.html#flavor-step">重新挑选蛋糕口味</a>
+</script>  <link rel="stylesheet" href="./cake-bgm.css?v=1">
+  <script defer src="./cake-bgm.js?v=1"></script>
+</head><body><main id="scene" aria-label="蛋糕制作桌面，左侧蛋糕置于白色瓷盘，右侧木质案板每次展示当前蛋糕口味对应的一个装饰模型，滚动切换同类模型，案板下铺米白蓝灰条纹桌布，桌布向后方展开并堆叠褶皱，前方以不规则斜向边缘垂落，背景有柠檬果盘、牛奶、立式小案板、搅拌棒和草莓碗"><h1 class="sr">为日常添一点装饰</h1></main><header><div class="step"><i>02</i>装点日常</div></header><a class="top-action" id="reselect-flavor" href="./index.html#flavor-step">重新挑选蛋糕口味</a>
 <button class="top-action" id="reset-cake" type="button" aria-label="重制当前蛋糕，移除全部装饰">重制</button><button id="finish-slice" type="button" hidden>这一片做好了</button>
 <div id="scroll-hint">
  <span class="scroll-arrow" aria-hidden="true">↕</span>

@@ -1,0 +1,42 @@
+:root {
+  --cake-bgm-right: max(10px, env(safe-area-inset-right));
+  --cake-bgm-bottom: max(7px, env(safe-area-inset-bottom));
+  --cake-bgm-size: 44px;
+  --cake-bgm-clearance: calc(var(--cake-bgm-right) + var(--cake-bgm-size) + 6px);
+}
+#cake-bgm-toggle {
+  position: fixed;
+  z-index: 50;
+  right: var(--cake-bgm-right);
+  bottom: var(--cake-bgm-bottom);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: var(--cake-bgm-size);
+  height: var(--cake-bgm-size);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #788673;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  backdrop-filter: none;
+}
+#cake-bgm-toggle svg {
+  display: block;
+  width: 25px;
+  height: 25px;
+  filter: drop-shadow(0 0 2px #fff9);
+}
+#cake-bgm-toggle[aria-pressed="true"] .bgm-slash { display: none; }
+#cake-bgm-toggle:hover { color: #576a52; background: #fff8; }
+#cake-bgm-toggle:focus-visible { outline: 1px solid currentColor; outline-offset: -3px; }
+body[data-view="assembly"] > #cake-bgm-toggle { visibility: visible; }
+#cloud-shelf-toggle {
+  right: max(clamp(14px, 2.5vw, 32px), var(--cake-bgm-clearance));
+}
+#combine-cake, #go-to-shelf {
+  right: max(2.6%, var(--cake-bgm-clearance));
+}
